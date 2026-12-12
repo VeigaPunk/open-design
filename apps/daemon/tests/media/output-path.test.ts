@@ -1,0 +1,224 @@
+/**
+ * Media `output` is a PROJECT-RELATIVE PATH, not a bare filename.
+ *
+ * The dispatcher used to resolve it with sanitizeName(), which replaces `/`
+ * with `_`: `assets/hero.png` was written as `assets_hero.png` at the project
+ * root while the task reported the caller's `assets/hero.png`, so the file the
+ * agent referenced did not exist. Path-bearing output now goes through
+ * sanitizePath() semantics (per-segment sanitization, separator preserved) and
+ * invalid paths are rejected outright instead of being flattened into some
+ * other root file.
+ *
+ * Everything here runs the local stub renderer (OD_MEDIA_ALLOW_STUBS=1) — no
+ * provider is contacted and nothing is billed.
+ */
+
+import type { Dirent } from 'node:fs';
+import { mkdir, mkdtemp, readdir, rm, stat, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { generateMedia } from '../../src/media/index.js';
+
+// `bfl` has no renderer wired up, so (provider, surface) falls through to the
+// stub — the cheapest deterministic path through the dispatcher.
+const STUB_MODEL = 'flux-schnell';
+const STUB_IMAGE = { surface: 'image' as const, model: STUB_MODEL };
+
+// JPEG magic bytes: sniffImageExt() answers '.jpg', so a renderer that
+// suggests a different suffix than the requested one can be exercised.
+const JPEG_BASE64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0a';
+
+describe('media output resolves as a project-relative path', () => {
+  let root: string;
+  let projectRoot: string;
+  let projectsRoot: string;
+  let projectDir: string;
+
+  const originalAllowStubs = process.env.OD_MEDIA_ALLOW_STUBS;
+  const originalImageRouterKey = process.env.OD_IMAGEROUTER_API_KEY;
+  const originalMediaConfigDir = process.env.OD_MEDIA_CONFIG_DIR;
+
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'od-media-output-path-'));
+    projectRoot = path.join(root, 'project-root');
+    projectsRoot = path.join(projectRoot, '.od', 'projects');
+    projectDir = path.join(projectsRoot, 'project-1');
+    await mkdir(projectsRoot, { recursive: true });
+    process.env.OD_MEDIA_ALLOW_STUBS = '1';
+    // No provider credential may leak into the dispatch: the point is the
+    // stub path, never a real (billed) request.
+    delete process.env.OD_IMAGEROUTER_API_KEY;
+    delete process.env.OD_MEDIA_CONFIG_DIR;
+  });
+
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    if (originalAllowStubs == null) delete process.env.OD_MEDIA_ALLOW_STUBS;
+    else process.env.OD_MEDIA_ALLOW_STUBS = originalAllowStubs;
+    if (originalImageRouterKey == null) delete process.env.OD_IMAGEROUTER_API_KEY;
+    else process.env.OD_IMAGEROUTER_API_KEY = originalImageRouterKey;
+    if (originalMediaConfigDir == null) delete process.env.OD_MEDIA_CONFIG_DIR;
+    else process.env.OD_MEDIA_CONFIG_DIR = originalMediaConfigDir;
+    await rm(root, { recursive: true, force: true });
+  });
+
+  async function listProjectFiles(): Promise<string[]> {
+    const out: string[] = [];
+    async function walk(dir: string, rel: string) {
+      let entries: Dirent[] = [];
+      try {
+        entries = await readdir(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) await walk(path.join(dir, entry.name), childRel);
+        else out.push(childRel);
+      }
+    }
+    await walk(projectDir, '');
+    return out.sort();
+  }
+
+  it('keeps the directory of a path-bearing output and reports it verbatim', async () => {
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'assets/hero.png',
+    });
+
+    expect(result.name).toBe('assets/hero.png');
+    const written = await stat(path.join(projectDir, 'assets', 'hero.png'));
+    expect(written.isFile()).toBe(true);
+    expect(result.size).toBe(written.size);
+    // The pre-fix behavior wrote `assets_hero.png` at the root; nothing may
+    // land there any more.
+    expect(await listProjectFiles()).toEqual(['assets/hero.png']);
+  });
+
+  it('still writes a plain filename at the project root', async () => {
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'hero.png',
+    });
+
+    expect(result.name).toBe('hero.png');
+    expect((await stat(path.join(projectDir, 'hero.png'))).isFile()).toBe(true);
+    expect(await listProjectFiles()).toEqual(['hero.png']);
+  });
+
+  it('keeps automatic naming when output is absent', async () => {
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+    });
+
+    expect(result.name).toMatch(/^image-flux-schnell-[a-z0-9]+\.png$/);
+    expect(result.name).not.toContain('/');
+    expect((await stat(path.join(projectDir, result.name))).isFile()).toBe(true);
+    expect(await listProjectFiles()).toEqual([result.name]);
+  });
+
+  it('sanitizes each segment while preserving the directory', async () => {
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'my assets/he ro.png',
+    });
+
+    expect(result.name).toBe('my-assets/he-ro.png');
+    expect((await stat(path.join(projectDir, 'my-assets', 'he-ro.png'))).isFile()).toBe(true);
+  });
+
+  it.each([
+    ['parent traversal', '../evil.png'],
+    ['nested traversal', 'assets/../../evil.png'],
+    ['absolute path', '/etc/passwd'],
+    ['drive letter', 'C:/Windows/system32/evil.png'],
+    ['reserved project segment', '.file-versions/evil.png'],
+    ['encoded traversal', '%2e%2e/evil.png'],
+    ['encoded separator', 'assets%2Fhero.png'],
+    ['NUL byte', 'assets/hero\u0000.png'],
+  ])('rejects %s and leaves no file behind', async (_label, output) => {
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output,
+    })).rejects.toThrow();
+
+    expect(await listProjectFiles()).toEqual([]);
+    // Nothing escaped the project either.
+    await expect(stat(path.join(projectsRoot, 'evil.png'))).rejects.toThrow();
+    await expect(stat(path.join(root, 'evil.png'))).rejects.toThrow();
+  });
+
+  it('refuses to write through a project subdirectory symlink that leaves the project', async () => {
+    // Honoring directories makes this reachable: `assets` resolves inside the
+    // project by string, but the OS follows the link at write time.
+    const outside = path.join(root, 'outside');
+    await mkdir(outside, { recursive: true });
+    await mkdir(projectDir, { recursive: true });
+    await symlink(outside, path.join(projectDir, 'assets'), 'dir');
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'assets/hero.png',
+    })).rejects.toThrow();
+
+    expect(await readdir(outside)).toEqual([]);
+  });
+
+  it('preserves the directory when a renderer suggests a different extension', async () => {
+    // A sniffer-backed renderer is needed for suggestedExt: the stub never
+    // suggests one. imagerouter sniffs the served bytes, so JPEG bytes in a
+    // request for `assets/hero.png` must land as `assets/hero.jpg`. `fetch` is
+    // mocked — no provider is contacted and nothing is billed.
+    process.env.OD_IMAGEROUTER_API_KEY = 'test-key';
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({ data: [{ b64_json: JPEG_BASE64 }] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'openai/gpt-image-2',
+      prompt: 'a hero image',
+      output: 'assets/hero.png',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // A stub fallback here would produce no suggestedExt and hide the swap.
+    expect(result.providerId).toBe('imagerouter');
+    expect(result.usedStubFallback).toBe(false);
+    expect(result.name).toBe('assets/hero.jpg');
+    expect((await stat(path.join(projectDir, 'assets', 'hero.jpg'))).isFile()).toBe(true);
+    expect(await listProjectFiles()).toEqual(['assets/hero.jpg']);
+  });
+});
