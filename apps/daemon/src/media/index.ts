@@ -52,7 +52,7 @@ import { injectMotionSourcePlayer, isMotionVideoComposition, markMotionFrameRend
 // so the CLI can exit non-zero and the agent can't silently narrate the
 // placeholder as the final result.
 
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { execFile as execFileCb, spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -531,8 +531,15 @@ export async function generateMedia(args: {
   const safeOut = output
     ? resolveMediaOutputPath(output)
     : sanitizeName(autoOutputName(surface, model, resolvedAudioKind));
-  const target = path.join(dir, safeOut);
-  await mkdir(path.dirname(target), { recursive: true });
+  // The write boundary is resolved BEFORE anything is created. mkdir() follows
+  // symlinks, so creating the parent of `assets/deep/hero.png` while `assets`
+  // is a link out of the project would materialize `deep` OUTSIDE the project
+  // before the final symlink-aware resolve could refuse it. resolveProjectWritePath
+  // only realpath()s — it creates nothing — and it is the same helper the final
+  // write uses, so the pre-flight cannot disagree with it.
+  const preflightTarget = await resolveProjectWritePath(projectsRoot, projectId, safeOut);
+  await assertMediaOutputIsWritableFile(preflightTarget, safeOut);
+  await mkdir(path.dirname(preflightTarget), { recursive: true });
 
   // Reference image for image-to-video / image-edit flows. The agent
   // passes a project-relative path; we read it once here, validate it
@@ -900,9 +907,12 @@ export async function generateMedia(args: {
   // An output may now name a subdirectory, so the write goes through the
   // project's symlink-aware boundary (the same helper the stock-asset media
   // route uses): a `assets/` symlink pointing outside the project must not
-  // turn a media output into a write outside it. `dir` already holds the
-  // mkdir'd target directory, so no second mkdir is needed here.
+  // turn a media output into a write outside it. The pre-flight above already
+  // mkdir'd the target directory, so no second mkdir is needed here — but the
+  // extension swap can name a DIFFERENT path than the one pre-flighted, so the
+  // boundary and the target check both run again on the path actually written.
   const finalTarget = await resolveProjectWritePath(projectsRoot, projectId, finalOut);
+  await assertMediaOutputIsWritableFile(finalTarget, finalOut);
   await writeFile(finalTarget, bytes);
   const st = await stat(finalTarget);
   if (args.onBytesWritten) {
@@ -969,6 +979,38 @@ function resolveMediaOutputPath(raw: unknown): string {
     validateProjectPath(decoded);
   }
   return sanitizePath(raw);
+}
+
+/**
+ * Refuse a write target that cannot be written as a file.
+ *
+ * Both callers pass the path `resolveProjectWritePath()` just returned, so a
+ * symlink seen here is necessarily a DANGLING one: the boundary realpath()s
+ * everything it can resolve, and only re-appends the final segment when
+ * realpath() failed. That dangling link is the one case the boundary cannot
+ * see through — the string check passes and writeFile() follows the link,
+ * materializing the bytes outside the project.
+ *
+ * A directory at the target can only ever fail with EISDIR — after the
+ * provider was called and billed, or, when the extension swap renames the
+ * output, after silently landing the bytes at some other path. Both are
+ * decided from the filesystem before any directory is created and before any
+ * provider call.
+ */
+async function assertMediaOutputIsWritableFile(absPath: string, relPath: string): Promise<void> {
+  let info;
+  try {
+    info = await lstat(absPath);
+  } catch (err) {
+    if (!err || (err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+    return;
+  }
+  if (info.isSymbolicLink()) {
+    throw new Error(`media output "${relPath}" is an existing symlink; refusing to write through it`);
+  }
+  if (info.isDirectory()) {
+    throw new Error(`media output "${relPath}" is an existing directory; pass a file path`);
+  }
 }
 
 /**
