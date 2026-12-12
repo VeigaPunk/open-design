@@ -221,4 +221,105 @@ describe('media output resolves as a project-relative path', () => {
     expect((await stat(path.join(projectDir, 'assets', 'hero.jpg'))).isFile()).toBe(true);
     expect(await listProjectFiles()).toEqual(['assets/hero.jpg']);
   });
+
+  it('keeps a dotted directory segment when the extension is swapped', async () => {
+    // The extension is read from the basename only: a dot in a directory
+    // segment must not be mistaken for the file's own extension, which would
+    // rewrite `assets.v2/hero` to `assets.png` at the project root.
+    process.env.OD_IMAGEROUTER_API_KEY = 'test-key';
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      JSON.stringify({ data: [{ b64_json: JPEG_BASE64 }] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )));
+
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'openai/gpt-image-2',
+      prompt: 'a hero image',
+      output: 'assets.v2/hero',
+    });
+
+    expect(result.name).toBe('assets.v2/hero.jpg');
+    expect(await listProjectFiles()).toEqual(['assets.v2/hero.jpg']);
+  });
+
+  it('rejects a directory chain that leaves the project without creating anything outside it', async () => {
+    // `assets` is a symlink out of the project and the output names a segment
+    // that does not exist under it. mkdir(dirname(target), { recursive: true })
+    // follows the link and CREATES `deep` outside the project before the
+    // symlink-aware boundary ever runs, so the rejection must come first.
+    const outside = path.join(root, 'outside');
+    await mkdir(outside, { recursive: true });
+    await mkdir(projectDir, { recursive: true });
+    await symlink(outside, path.join(projectDir, 'assets'), 'dir');
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'assets/deep/hero.png',
+    })).rejects.toThrow();
+
+    // Nothing was materialized through the link: `deep` is gone from the
+    // outside directory and never existed under the project either.
+    expect(await readdir(outside)).toEqual([]);
+    await expect(stat(path.join(outside, 'deep'))).rejects.toThrow();
+    await expect(stat(path.join(projectDir, 'assets', 'deep', 'hero.png'))).rejects.toThrow();
+  });
+
+  it.each([
+    ['a directory name', 'assets'],
+    ['a directory name with a trailing separator', 'assets/'],
+  ])('refuses %s as the output before any provider is called', async (_label, output) => {
+    // The target is an existing directory: the write can only ever fail with
+    // EISDIR, so a real provider must not be called (and billed) first.
+    await mkdir(path.join(projectDir, 'assets'), { recursive: true });
+    process.env.OD_IMAGEROUTER_API_KEY = 'test-key';
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({ data: [{ b64_json: JPEG_BASE64 }] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'openai/gpt-image-2',
+      prompt: 'a hero image',
+      output,
+    })).rejects.toThrow();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await listProjectFiles()).toEqual([]);
+  });
+
+  it('refuses to write through a pre-existing symlink at the output path', async () => {
+    // A DANGLING link at the target is invisible to the symlink-aware boundary:
+    // realpath() fails with ENOENT, so the longest-existing-prefix fallback
+    // re-appends the final segment and the string check passes. writeFile()
+    // then follows the link and materializes the file outside the project.
+    const outside = path.join(root, 'outside');
+    await mkdir(outside, { recursive: true });
+    await mkdir(projectDir, { recursive: true });
+    await symlink(path.join(outside, 'evil.png'), path.join(projectDir, 'hero.png'), 'file');
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'hero.png',
+    })).rejects.toThrow();
+
+    expect(await readdir(outside)).toEqual([]);
+    await expect(stat(path.join(outside, 'evil.png'))).rejects.toThrow();
+  });
 });
