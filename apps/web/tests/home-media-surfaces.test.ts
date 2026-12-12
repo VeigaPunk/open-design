@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildHomeMediaComposer,
+  HOME_AUDIO_KINDS,
   metadataForHomeMediaComposer,
 } from '../src/components/home-hero/media-surfaces';
 
@@ -30,5 +31,28 @@ describe('Home image composer metadata', () => {
     expect(resField?.type).toBe('select');
     expect(resField?.options).toEqual(['1k', '2k']);
     expect(composer.inputs.resolution).toBe('2k');
+  });
+});
+
+describe('Home audio composer reachability', () => {
+  it('offers only speech and SFX, the kinds with an integrated provider', () => {
+    expect(HOME_AUDIO_KINDS).toEqual(['speech', 'sfx']);
+    const composer = buildHomeMediaComposer('audio', []);
+    const audioType = composer.fields.find((field) => field.name === 'audioType');
+    expect(audioType?.type).toBe('select');
+    expect(audioType?.options).toEqual(['speech', 'sfx']);
+  });
+
+  it('degrades a persisted music selection onto speech instead of a dead model', () => {
+    const composer = buildHomeMediaComposer('audio', [], {
+      audioType: 'music',
+      model: 'suno-v5',
+    });
+
+    expect(composer.inputs.audioType).toBe('speech');
+    expect(composer.inputs.model).not.toBe('suno-v5');
+    expect(metadataForHomeMediaComposer('audio', composer.inputs, [])).toEqual({
+      kind: 'audio',
+    });
   });
 });

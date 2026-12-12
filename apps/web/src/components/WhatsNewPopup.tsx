@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import { Button, Dialog } from '@open-design/components';
 import { useI18n } from '../i18n';
-import { fetchWhatsNew, openExternalUrl } from '../providers/registry';
+import { fetchLatestGithubReleaseInfo, fetchWhatsNew, openExternalUrl } from '../providers/registry';
 import {
   localizedWhatsNewContent,
   markWhatsNewSeen,
@@ -31,6 +31,20 @@ import styles from './WhatsNewPopup.module.css';
 
 // Fallback for the CTA when the highlight document omits an explicit link.
 const RELEASES_INDEX_URL = 'https://github.com/nexu-io/open-design/releases';
+
+/**
+ * The hosted highlight document occasionally points at the marketing
+ * `/updates/` index, which lags the real release train. That page is not a
+ * release record; prefer the daemon's live latest-release URL instead.
+ */
+function isStaleUpdatesPage(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname.endsWith('open-design.ai') && /^\/updates(?:\/|$)/.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The version this dialog is allowed to state, or null when nothing real can
@@ -152,6 +166,10 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
   const analytics = useAnalytics();
   const hookAppVersion = useAppVersion();
   const [card, setCard] = useState<CardModel | null>(null);
+  // The live latest-release URL, when the daemon can resolve it. The hosted
+  // highlight document's own link always wins; this is the honest fallback
+  // instead of a hand-maintained changelog page that drifts from the release.
+  const [latestReleaseUrl, setLatestReleaseUrl] = useState<string | null>(null);
   const surfaceTrackedRef = useRef(false);
   // Flips only once a decision is actually REACHED, never merely when a fetch
   // starts. A fetch torn down before it resolves — React StrictMode's
@@ -160,6 +178,22 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
   // re-arming a start-time guard and permanently swallowing the dialog.
   const decisionMadeRef = useRef(false);
   const appVersion = card == null ? null : statedAppVersion(hookAppVersion, card.documentVersion);
+
+  useEffect(() => {
+    if (!active || card == null) return;
+    // A usable highlight link already has a destination; only the stale
+    // marketing index (or a missing link) needs the live release metadata.
+    const documentLink = localizedWhatsNewContent(card.rawContent, locale).linkUrl;
+    if (documentLink && !isStaleUpdatesPage(documentLink)) return;
+    let cancelled = false;
+    void fetchLatestGithubReleaseInfo().then((release) => {
+      if (cancelled || release?.htmlUrl == null) return;
+      setLatestReleaseUrl(release.htmlUrl);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [active, card, locale]);
 
   useEffect(() => {
     if (!active || decisionMadeRef.current) return;
@@ -231,7 +265,11 @@ export function WhatsNewPopup({ active }: { active: boolean }) {
   }, [analytics.track, appVersion, card]);
 
   const localized = card == null ? null : localizedWhatsNewContent(card.rawContent, locale);
-  const linkUrl = localized == null ? RELEASES_INDEX_URL : (localized.linkUrl ?? RELEASES_INDEX_URL);
+  const fallbackReleaseUrl = latestReleaseUrl ?? RELEASES_INDEX_URL;
+  const documentLink = localized?.linkUrl ?? null;
+  const linkUrl = documentLink && !isStaleUpdatesPage(documentLink)
+    ? documentLink
+    : fallbackReleaseUrl;
 
   const openLink = useCallback(() => {
     if (card == null || appVersion == null) return;
