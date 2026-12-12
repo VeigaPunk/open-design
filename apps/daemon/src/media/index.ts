@@ -101,7 +101,10 @@ import {
   ensureProject,
   kindFor,
   mimeFor,
+  resolveProjectWritePath,
   sanitizeName,
+  sanitizePath,
+  validateProjectPath,
 } from '../projects.js';
 import {
   AIHUBMIX_DEFAULT_BASE_URL,
@@ -518,9 +521,16 @@ export async function generateMedia(args: {
   const warnings = [lengthClamp.warning, durationClamp.warning].filter(Boolean);
 
   const dir = await ensureProject(projectsRoot, projectId);
-  const safeOut = sanitizeName(
-    output || autoOutputName(surface, model, resolvedAudioKind),
-  );
+  // The output contract is a PROJECT-RELATIVE PATH, not a bare filename:
+  // `assets/hero.png` must land at <project>/assets/hero.png and be reported
+  // back as `assets/hero.png`. sanitizeName() flattens `/` into `_`, which
+  // silently wrote `assets_hero.png` at the project root, so a caller-supplied
+  // output goes through resolveMediaOutputPath() (per-segment sanitization,
+  // separator preserved, invalid paths rejected). Rejection happens before any
+  // directory or file is created — never a silent rewrite to some other file.
+  const safeOut = output
+    ? resolveMediaOutputPath(output)
+    : sanitizeName(autoOutputName(surface, model, resolvedAudioKind));
   const target = path.join(dir, safeOut);
   await mkdir(path.dirname(target), { recursive: true });
 
@@ -656,7 +666,10 @@ export async function generateMedia(args: {
       && surface === 'audio'
       && ctx.audioKind === 'speech'
     ) {
-      const result = await renderOpenAISpeech(ctx, credentials, safeOut);
+      // The renderer contract is a filename (it picks the audio format from
+      // the extension), so hand it the basename; the write below still lands
+      // at the validated project-relative path.
+      const result = await renderOpenAISpeech(ctx, credentials, path.basename(safeOut));
       bytes = result.bytes;
       providerNote = result.providerNote;
       suggestedExt = result.suggestedExt;
@@ -670,7 +683,7 @@ export async function generateMedia(args: {
       && surface === 'audio'
       && ctx.audioKind === 'speech'
     ) {
-      const result = await renderAIHubMixTTS(ctx, credentials, safeOut);
+      const result = await renderAIHubMixTTS(ctx, credentials, path.basename(safeOut));
       bytes = result.bytes;
       providerNote = result.providerNote;
       suggestedExt = result.suggestedExt;
@@ -777,7 +790,7 @@ export async function generateMedia(args: {
         ctx,
         dir,
         args.desktopFrameRenderer ?? null,
-        (safeOut.lastIndexOf('.') > 0 ? safeOut.slice(0, safeOut.lastIndexOf('.')) : safeOut) + '.mp4',
+        withSuggestedExtension(safeOut, '.mp4'),
         args.onProgress,
       );
       bytes = result.bytes;
@@ -825,7 +838,7 @@ export async function generateMedia(args: {
       if (!stubsAllowed()) {
         throw new StubProviderDisabledError(model);
       }
-      const result = await renderStub(ctx, safeOut);
+      const result = await renderStub(ctx, path.basename(safeOut));
       bytes = result.bytes;
       providerNote = result.providerNote;
       intentionalStub = true;
@@ -851,7 +864,7 @@ export async function generateMedia(args: {
     if (!stubsAllowed()) {
       throw err;
     }
-    const stub = await renderStub(ctx, safeOut);
+    const stub = await renderStub(ctx, path.basename(safeOut));
     bytes = stub.bytes;
     const msg = errorMessage(err);
     providerNote = `[${providerId} error → stub] ${msg}`;
@@ -882,11 +895,14 @@ export async function generateMedia(args: {
   // (.png vs .jpg vs .webp) before it knows what the model emits.
   let finalOut = safeOut;
   if (suggestedExt) {
-    const dot = safeOut.lastIndexOf('.');
-    const stem = dot > 0 ? safeOut.slice(0, dot) : safeOut;
-    finalOut = `${stem}${suggestedExt}`;
+    finalOut = withSuggestedExtension(safeOut, suggestedExt);
   }
-  const finalTarget = path.join(dir, finalOut);
+  // An output may now name a subdirectory, so the write goes through the
+  // project's symlink-aware boundary (the same helper the stock-asset media
+  // route uses): a `assets/` symlink pointing outside the project must not
+  // turn a media output into a write outside it. `dir` already holds the
+  // mkdir'd target directory, so no second mkdir is needed here.
+  const finalTarget = await resolveProjectWritePath(projectsRoot, projectId, finalOut);
   await writeFile(finalTarget, bytes);
   const st = await stat(finalTarget);
   if (args.onBytesWritten) {
@@ -919,6 +935,56 @@ export async function generateMedia(args: {
     intentionalStub,
     warnings,
   };
+}
+
+/**
+ * Resolve a caller-supplied media `output` into a validated project-relative
+ * path.
+ *
+ * sanitizePath() keeps the directory separator and sanitizes each segment, so
+ * `assets/hero.png` stays `assets/hero.png`; it refuses absolute paths, drive
+ * letters, `..` traversal, NUL, and reserved project segments.
+ *
+ * Percent-encoded input is refused rather than guessed at: when decoding
+ * changes the string, a separator or an invalid project path in the decoded
+ * form means caller and filesystem disagree about what the path is (encoded
+ * traversal, encoded separator, encoded NUL). Flattening it into a different
+ * root file would be a silent downgrade of the request.
+ */
+function resolveMediaOutputPath(raw: unknown): string {
+  if (typeof raw !== 'string') {
+    throw new Error('invalid media output path');
+  }
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    // Not decodable percent-encoding — there is nothing hidden to inspect.
+    decoded = raw;
+  }
+  if (decoded !== raw) {
+    if (decoded.includes('/') || decoded.includes('\\')) {
+      throw new Error('invalid media output path: encoded path separator');
+    }
+    validateProjectPath(decoded);
+  }
+  return sanitizePath(raw);
+}
+
+/**
+ * Swap a project-relative path's extension, keeping its directory.
+ *
+ * The extension is read from the BASENAME only: a dot in a directory segment
+ * (`assets.v2/hero`) must never be mistaken for the file's own extension,
+ * which would rewrite the output to `assets.png` at the project root.
+ */
+function withSuggestedExtension(relPath: string, suggestedExt: string): string {
+  const slash = relPath.lastIndexOf('/');
+  const dir = slash >= 0 ? relPath.slice(0, slash + 1) : '';
+  const base = slash >= 0 ? relPath.slice(slash + 1) : relPath;
+  const dot = base.lastIndexOf('.');
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  return `${dir}${stem}${suggestedExt}`;
 }
 
 function autoOutputName(surface: MediaSurface, model: string, audioKind?: AudioKind): string {
