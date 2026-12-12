@@ -3,11 +3,8 @@ import type { InstalledPluginRecord } from '@open-design/contracts';
 import { automaticStrategyTaskProfileForRouteId } from '@open-design/contracts';
 import {
   filterPluginsBySubChip,
-  filterStartTemplates,
-  isLiveArtifactStartTemplate,
   isSubChipParent,
   legacyPrototypeSceneForChipId,
-  matchesStartTemplateFidelity,
   prototypeSceneProjectMetadata,
   prototypeSubChipForSlug,
   subChipsForChip,
@@ -152,48 +149,6 @@ describe('prototypeSceneProjectMetadata', () => {
   });
 });
 
-describe('start-from template filters', () => {
-  const templates = [
-    { id: 'wire', name: 'Wire', mode: 'prototype', scenario: 'product', fidelity: 'wireframe', aggregatesExamples: false },
-    { id: 'high', name: 'High', mode: 'prototype', scenario: 'product', fidelity: null, aggregatesExamples: false },
-    { id: 'live', name: 'Live dashboard', mode: 'prototype', scenario: 'operation', fidelity: null, aggregatesExamples: false },
-    { id: 'live-scenario', name: 'Tracker', mode: 'prototype', scenario: 'live-artifacts', fidelity: null, aggregatesExamples: false },
-    { id: 'deck', name: 'Deck', mode: 'deck', scenario: 'marketing', fidelity: null, aggregatesExamples: false },
-  ] as const;
-
-  it('scopes prototype Start-from to the chosen fidelity', () => {
-    expect(
-      filterStartTemplates(templates, 'prototype', 'high-fidelity').map((tpl) => tpl.id),
-    ).toEqual(['high']);
-    expect(
-      filterStartTemplates(templates, 'prototype', 'wireframe').map((tpl) => tpl.id),
-    ).toEqual(['wire']);
-    expect(matchesStartTemplateFidelity({ fidelity: null }, 'high-fidelity')).toBe(true);
-    expect(matchesStartTemplateFidelity({ fidelity: 'wireframe' }, 'high-fidelity')).toBe(false);
-  });
-
-  it('separates live-artifact seeds from static prototype seeds', () => {
-    expect(
-      filterStartTemplates(templates, 'live-artifact').map((tpl) => tpl.id),
-    ).toEqual(['live', 'live-scenario']);
-    expect(
-      filterStartTemplates(templates, 'prototype', 'high-fidelity').map((tpl) => tpl.id),
-    ).not.toContain('live');
-    expect(
-      filterStartTemplates(templates, 'prototype', 'high-fidelity').map((tpl) => tpl.id),
-    ).not.toContain('live-scenario');
-    expect(isLiveArtifactStartTemplate(templates[2])).toBe(true);
-    expect(isLiveArtifactStartTemplate(templates[3])).toBe(true);
-    expect(isLiveArtifactStartTemplate(templates[1])).toBe(false);
-  });
-
-  it('leaves deck Start-from on the mode filter', () => {
-    expect(
-      filterStartTemplates(templates, 'deck').map((tpl) => tpl.id),
-    ).toEqual(['deck']);
-  });
-});
-
 describe('legacyPrototypeSceneForChipId', () => {
   it('folds the two retired top-level chip ids onto the scenes they became', () => {
     // Persisted composer drafts and queued cross-surface intents still carry
@@ -202,15 +157,6 @@ describe('legacyPrototypeSceneForChipId', () => {
     expect(legacyPrototypeSceneForChipId('wireframe')?.slug).toBe('wireframe');
     expect(findChip('mobile')).toBeUndefined();
     expect(findChip('wireframe')).toBeUndefined();
-  });
-
-  it('folds the dashboard surface alias onto the existing Prototype scene', () => {
-    // `/start/dashboard` travels through the string-only Home chip intent, so
-    // the scene slug doubles as the alias; it is still not a chip.
-    expect(legacyPrototypeSceneForChipId('business-dashboards')?.slug).toBe(
-      'business-dashboards',
-    );
-    expect(findChip('business-dashboards')).toBeUndefined();
   });
 
   it('leaves every live chip id — and no id at all — alone', () => {

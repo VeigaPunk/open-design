@@ -25,6 +25,7 @@ import { fetchPromptTemplate, openFolderDialog } from '../providers/registry';
 import { isStoredMediaProviderEntryPresent } from '../state/config';
 import { isMediaProviderPickerReady } from '../media/provider-readiness';
 import type {
+  AudioKind,
   DesignSystemSummary,
   MediaAspect,
   ProjectKind,
@@ -62,9 +63,6 @@ import { formatPickAndImportFailure } from '../utils/pickAndImportError';
 import { useBrandsByDesignSystemId } from '../runtime/brands';
 import { BrandPreviewCard } from './BrandPreviewCard';
 import { Icon } from './Icon';
-import { filterStartTemplates, isLiveArtifactStartTemplate } from './home-hero/sub-chips';
-import { HOME_AUDIO_KINDS, type HomeAudioKind } from './home-hero/media-surfaces';
-import { consumeSurfaceTemplate, peekSurfaceTemplate, SURFACE_TEMPLATE_EVENT } from '../surface-catalog';
 import { Skeleton } from './Loading';
 import { Toast } from './Toast';
 import { useOpenFolderImport } from './useOpenFolderImport';
@@ -375,7 +373,7 @@ export function NewProjectPanel({
   const [videoModelTouched, setVideoModelTouched] = useState(false);
   const [videoAspect, setVideoAspect] = useState<MediaAspect>('16:9');
   const [videoLength, setVideoLength] = useState(5);
-  const [audioKind, setAudioKind] = useState<HomeAudioKind>('speech');
+  const [audioKind, setAudioKind] = useState<AudioKind>('speech');
   const [audioModel, setAudioModel] = useState(DEFAULT_AUDIO_MODEL.speech);
   const [audioDuration, setAudioDuration] = useState(10);
   const [voice, setVoice] = useState('');
@@ -549,94 +547,24 @@ export function NewProjectPanel({
 
   // Renderable scenario templates for the active tab's "Start from" rail.
   // Blank (no template) is always the first card; these fill the rest.
-  //
-  // Fidelity is an existing template metadata field, not a new kind: a
-  // wireframe pick must show the lo-fi seeds, and a high-fidelity pick must
-  // never offer one. Live-artifact templates are a separate rail so a static
-  // dashboard seed and a data-backed live artifact are not presented as the
-  // same thing.
   const startTemplates = useMemo(() => {
-    const scenario =
-      tab === 'prototype'
-        ? 'prototype'
-        : tab === 'deck'
-          ? 'deck'
-          : tab === 'live-artifact'
-            ? 'live-artifact'
-            : null;
-    if (!scenario) return [];
-    return filterStartTemplates(designTemplates, scenario, fidelity).sort(
-      (a, b) =>
-        (b.featured ?? 0) - (a.featured ?? 0) ||
-        localizeSkillName(locale, a).localeCompare(localizeSkillName(locale, b)),
-    );
-  }, [designTemplates, tab, locale, fidelity]);
+    const mode =
+      tab === 'prototype' ? 'prototype' : tab === 'deck' ? 'deck' : null;
+    if (!mode) return [];
+    return designTemplates
+      .filter((s) => s.mode === mode && !s.aggregatesExamples)
+      .sort(
+        (a, b) =>
+          (b.featured ?? 0) - (a.featured ?? 0) ||
+          localizeSkillName(locale, a).localeCompare(localizeSkillName(locale, b)),
+      );
+  }, [designTemplates, tab, locale]);
 
   // Each tab has its own notion of Blank (a different default skill), so a
   // pick made on one tab must not silently carry over to another.
   useEffect(() => {
     setStartTemplateId(null);
   }, [tab]);
-
-  // A template that no longer matches the active fidelity / scenario must not
-  // stay silently selected: create would route through a card the user can no
-  // longer see.
-  useEffect(() => {
-    if (startTemplateId && !startTemplates.some((tpl) => tpl.id === startTemplateId)) {
-      setStartTemplateId(null);
-    }
-  }, [startTemplateId, startTemplates]);
-
-  // `/start/:surface?template=<id>` parks the template at App level; claim it
-  // when this panel mounts (or while it is open). A wireframe seed also flips
-  // the fidelity rail to wireframe so the card is actually visible.
-  useEffect(() => {
-    function applyTemplate(templateId: string | null) {
-      if (!templateId) return;
-      const template = designTemplates.find((item) => item.id === templateId);
-      if (!template) return;
-      if (tab === 'prototype' && template.mode === 'prototype' && !isLiveArtifactStartTemplate(template)) {
-        const targetFidelity = template.fidelity === 'wireframe' ? 'wireframe' : 'high-fidelity';
-        setFidelity(targetFidelity);
-        if (
-          filterStartTemplates(designTemplates, 'prototype', targetFidelity)
-            .some((item) => item.id === templateId)
-        ) {
-          setStartTemplateId(templateId);
-        }
-        return;
-      }
-      if (startTemplates.some((item) => item.id === templateId)) {
-        setStartTemplateId(templateId);
-      }
-    }
-    // The design-template catalogue can still be loading when the panel
-    // mounts, and the template may belong to another tab. Peek first and only
-    // spend the one-shot latch when this tab can actually host the card.
-    const pendingTemplateId = designTemplates.length > 0 ? peekSurfaceTemplate() : null;
-    if (pendingTemplateId) {
-      const pendingTemplate = designTemplates.find((item) => item.id === pendingTemplateId);
-      const pendingScenario = pendingTemplate
-        ? isLiveArtifactStartTemplate(pendingTemplate)
-          ? 'live-artifact'
-          : pendingTemplate.mode === 'deck'
-            ? 'deck'
-            : pendingTemplate.mode === 'prototype'
-              ? 'prototype'
-              : null
-        : null;
-      if (pendingScenario === tab) {
-        consumeSurfaceTemplate();
-        applyTemplate(pendingTemplateId);
-      }
-    }
-    const onSurfaceTemplate = (event: Event) => {
-      const detail = (event as CustomEvent<{ templateId?: unknown }>).detail;
-      applyTemplate(typeof detail?.templateId === 'string' ? detail.templateId : null);
-    };
-    window.addEventListener(SURFACE_TEMPLATE_EVENT, onSurfaceTemplate);
-    return () => window.removeEventListener(SURFACE_TEMPLATE_EVENT, onSurfaceTemplate);
-  }, [designTemplates, startTemplates, tab]);
 
   // When the user picks a curated prompt template, propagate the template's
   // declared `model` and `aspect` onto the actual project state. Without
@@ -2771,12 +2699,12 @@ function MediaProjectOptions(props:
     }
   | {
       surface: 'audio';
-      audioKind: HomeAudioKind;
+      audioKind: AudioKind;
       audioModel: string;
       audioDuration: number;
       voice: string;
       mediaProviders?: Record<string, MediaProviderCredentials>;
-      onAudioKind: (value: HomeAudioKind) => void;
+      onAudioKind: (value: AudioKind) => void;
       onAudioModel: (value: string) => void;
       onAudioDuration: (value: number) => void;
       onVoice: (value: string) => void;
@@ -2879,13 +2807,10 @@ function MediaProjectOptions(props:
     <div className="newproj-media-options">
       <OptionCards
         label={t('newproj.audioKindLabel')}
-        // Speech and SFX are the only audio kinds with an integrated provider
-        // today. Music is a catalogue model list without a runnable adapter, so
-        // it is not offered here and the chip copy does not promise it.
-        options={HOME_AUDIO_KINDS.map((kind) => ({
-          value: kind,
-          title: t(kind === 'speech' ? 'newproj.audioKindSpeech' : 'newproj.audioKindSfx'),
-        }))}
+        options={[
+          { value: 'speech' as const, title: t('newproj.audioKindSpeech') },
+          { value: 'sfx' as const, title: t('newproj.audioKindSfx') },
+        ]}
         value={props.audioKind}
         onChange={props.onAudioKind}
       />
@@ -3266,7 +3191,7 @@ function buildMetadata(input: {
   videoModel: string;
   videoAspect: MediaAspect;
   videoLength: number;
-  audioKind: HomeAudioKind;
+  audioKind: AudioKind;
   audioModel: string;
   audioDuration: number;
   voice: string;

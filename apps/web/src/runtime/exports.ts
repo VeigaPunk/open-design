@@ -1354,9 +1354,7 @@ export function buildSandboxedPreviewDocument(
   opts?: { allowModals?: boolean },
 ): string {
   const safeTitle = escapeHtmlAttribute(title || 'Preview');
-  const sandbox = opts?.allowModals
-    ? 'allow-scripts allow-modals allow-popups'
-    : 'allow-scripts allow-popups';
+  const sandbox = opts?.allowModals ? 'allow-scripts allow-modals' : 'allow-scripts';
   return `<!doctype html>
 <html lang="en">
 <head>

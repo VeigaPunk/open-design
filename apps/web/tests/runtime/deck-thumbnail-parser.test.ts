@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import {
-  DECK_THUMBNAIL_MAX_SLIDES,
-  parseDeckThumbnails,
-} from '../../src/runtime/deck-thumbnail-parser';
+import { parseDeckThumbnails } from '../../src/runtime/deck-thumbnail-parser';
 
 // Canonical OD framework deck: `.deck-shell > .deck-stage#deck-stage >
 // section.slide`, styles in a <head> <style>, `:root` vars, chrome outside the
@@ -44,22 +41,6 @@ describe('parseDeckThumbnails', () => {
     // outer→inner: deck-shell then deck-stage
     expect(parsed.ancestors[0]!.attributes).toContainEqual(['class', 'deck-shell']);
     expect(parsed.ancestors[1]!.attributes).toContainEqual(['id', 'deck-stage']);
-  });
-
-  it('reports the full slide count without truncating a small deck', () => {
-    const parsed = parseDeckThumbnails(frameworkDeck(3), '/api/projects/p1/raw/');
-    expect(parsed.totalSlides).toBe(3);
-    expect(parsed.truncated).toBe(false);
-    expect(parsed.slides).toHaveLength(3);
-  });
-
-  it('caps the slide list at the max while still reporting the real total', () => {
-    const parsed = parseDeckThumbnails(frameworkDeck(201), '/api/projects/p1/raw/');
-    expect(parsed.renderable).toBe(true);
-    expect(parsed.slides).toHaveLength(DECK_THUMBNAIL_MAX_SLIDES);
-    expect(DECK_THUMBNAIL_MAX_SLIDES).toBe(200);
-    expect(parsed.totalSlides).toBe(201);
-    expect(parsed.truncated).toBe(true);
   });
 
   it('rewrites root selectors to :host and body selectors to the thumbnail canvas', () => {

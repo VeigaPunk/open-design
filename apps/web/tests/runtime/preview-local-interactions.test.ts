@@ -28,26 +28,6 @@ describe('local interactions in a strict preview', () => {
     expect(dom.window.location.hash).toBe('#/details/7');
   });
 
-  it('opens external target=_blank links as popups but refuses javascript: URLs', () => {
-    const dom = fixture(buildPreviewSandboxShim());
-    const open = vi.spyOn(dom.window, 'open').mockImplementation(() => null);
-
-    const external = dom.window.document.createElement('a');
-    external.href = 'https://example.com';
-    external.target = '_blank';
-    dom.window.document.body.append(external);
-    external.click();
-    expect(open).toHaveBeenCalledWith('https://example.com', '_blank', 'noopener,noreferrer');
-
-    open.mockClear();
-    const unsafe = dom.window.document.createElement('a');
-    unsafe.setAttribute('href', 'javascript:alert(1)');
-    unsafe.target = '_blank';
-    dom.window.document.body.append(unsafe);
-    unsafe.click();
-    expect(open).not.toHaveBeenCalled();
-  });
-
   it('respects an authored router that already handled the link', () => {
     const dom = fixture(buildPreviewSandboxShim());
     const link = dom.window.document.getElementById('route')!;

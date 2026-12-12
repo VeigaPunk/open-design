@@ -349,10 +349,7 @@ export const HOME_HERO_CHIPS: ReadonlyArray<HomeHeroChip> = [
     label: 'Audio',
     icon: 'mic',
     group: 'create',
-    // Music has no integrated provider today, so the chip promises only the
-    // audio kinds that can actually run: speech and sound effects.
-    description: 'Voiceovers & SFX',
-    hint: 'Create a voiceover or a sound effect with an integrated audio provider.',
+    description: 'Voiceovers, music & SFX',
     action: {
       kind: 'apply-scenario',
       pluginId: 'od-media-generation',

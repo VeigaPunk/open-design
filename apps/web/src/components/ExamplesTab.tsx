@@ -10,14 +10,6 @@ import { fetchSkillExample } from '../providers/registry';
 import { exportAsHtml, exportAsPdf, exportAsZip } from '../runtime/exports';
 import { buildSrcdoc } from '../runtime/srcdoc';
 import type { SkillSummary, Surface } from '../types';
-import {
-  consumeSurfaceCollection,
-  isHyperFramesSkill,
-  matchesSurfaceCollectionUpstream,
-  SURFACE_COLLECTIONS,
-  SURFACE_COLLECTION_EVENT,
-  type SurfaceCollectionId,
-} from '../surface-catalog';
 import { Icon } from './Icon';
 import { PreviewModal } from './PreviewModal';
 import { AnimatePresence } from 'motion/react';
@@ -39,7 +31,6 @@ type ModeFilter =
   | 'live';
 type SurfaceFilter = 'all' | Surface;
 type ScenarioFilter = string;
-type CollectionFilter = 'all' | SurfaceCollectionId;
 
 const SURFACE_PILLS: { value: SurfaceFilter; labelKey: keyof Dict }[] = [
   { value: 'all', labelKey: 'examples.modeAll' },
@@ -171,27 +162,11 @@ export function ExamplesTab({ skills: rawSkills, onUsePrompt }: Props) {
   const [surfaceFilter, setSurfaceFilter] = useState<SurfaceFilter>('all');
   const [modeFilter, setModeFilter] = useState<ModeFilter>('all');
   const [scenarioFilter, setScenarioFilter] = useState<ScenarioFilter>('all');
-  const [collectionFilter, setCollectionFilter] = useState<CollectionFilter>('all');
   // Free-text search filters by skill name + description + prompt so users
   // can find a known example by typing any associated word ("airbnb",
   // "wireframe", "deck") without having to click through filter pills first.
   const [search, setSearch] = useState('');
   const [previewSkillId, setPreviewSkillId] = useState<string | null>(null);
-  // `/start/html-anything` (or any other surface-owned collection) parks a
-  // one-shot selection before this tab mounts. Claim it on mount and live
-  // event so an already-mounted gallery follows the deep link too.
-  useEffect(() => {
-    function applyCollection(collectionId: SurfaceCollectionId | null) {
-      if (collectionId) setCollectionFilter(collectionId);
-    }
-    applyCollection(consumeSurfaceCollection());
-    const onCollection = (event: Event) => {
-      const detail = (event as CustomEvent<{ collectionId?: unknown }>).detail;
-      applyCollection(detail?.collectionId === 'html-anything' ? 'html-anything' : null);
-    };
-    window.addEventListener(SURFACE_COLLECTION_EVENT, onCollection);
-    return () => window.removeEventListener(SURFACE_COLLECTION_EVENT, onCollection);
-  }, []);
 
   const loadPreview = useCallback(
     async (id: string) => {
@@ -295,22 +270,8 @@ export function ExamplesTab({ skills: rawSkills, onUsePrompt }: Props) {
     [skills, previewSkillId],
   );
 
-  const collectionCount = useMemo(
-    () => skills.filter((skill) => matchesSurfaceCollectionUpstream(skill.upstream, 'html-anything')).length,
-    [skills],
-  );
-
-  // When a collection is active every axis count is scoped to it, so the
-  // pills never advertise entries the collection filter would hide.
-  const collectionScopedSkills = useMemo(
-    () => collectionFilter === 'all'
-      ? skills
-      : skills.filter((skill) => matchesSurfaceCollectionUpstream(skill.upstream, collectionFilter)),
-    [skills, collectionFilter],
-  );
-
   const modeCounts = useMemo(() => {
-    const surfaceScoped = collectionScopedSkills.filter((skill) => matchesSurface(skill, surfaceFilter));
+    const surfaceScoped = skills.filter((skill) => matchesSurface(skill, surfaceFilter));
     const c: Record<ModeFilter, number> = {
       all: surfaceScoped.length,
       'prototype-desktop': 0,
@@ -329,29 +290,23 @@ export function ExamplesTab({ skills: rawSkills, onUsePrompt }: Props) {
       if (matchesMode(s, 'live')) c.live++;
     }
     return c;
-  }, [collectionScopedSkills, surfaceFilter]);
+  }, [skills, surfaceFilter]);
 
   const surfaceCounts = useMemo(() => {
-    const counts: Record<SurfaceFilter, number> = {
-      all: collectionScopedSkills.length,
-      web: 0,
-      image: 0,
-      video: 0,
-      audio: 0,
-    };
-    for (const s of collectionScopedSkills) counts[surfaceOf(s)]++;
+    const counts: Record<SurfaceFilter, number> = { all: skills.length, web: 0, image: 0, video: 0, audio: 0 };
+    for (const s of skills) counts[surfaceOf(s)]++;
     return counts;
-  }, [collectionScopedSkills]);
+  }, [skills]);
 
   const scenarioCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const s of collectionScopedSkills) {
+    for (const s of skills) {
       if (!matchesSurface(s, surfaceFilter) || !matchesMode(s, modeFilter)) continue;
       const tag = s.scenario || 'general';
       counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }
     return counts;
-  }, [collectionScopedSkills, surfaceFilter, modeFilter]);
+  }, [skills, surfaceFilter, modeFilter]);
 
   const scenarioOptions = useMemo(() => {
     const have = new Set(scenarioCounts.keys());
@@ -368,7 +323,7 @@ export function ExamplesTab({ skills: rawSkills, onUsePrompt }: Props) {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const matched = collectionScopedSkills.filter((s) => {
+    const matched = skills.filter((s) => {
       if (!matchesSurface(s, surfaceFilter) || !matchesMode(s, modeFilter)) return false;
       if (scenarioFilter !== 'all' && (s.scenario || 'general') !== scenarioFilter) return false;
       if (!q) return true;
@@ -390,7 +345,7 @@ export function ExamplesTab({ skills: rawSkills, onUsePrompt }: Props) {
         return a.idx - b.idx;
       })
       .map(({ s }) => s);
-  }, [collectionScopedSkills, surfaceFilter, modeFilter, scenarioFilter, search, locale]);
+  }, [skills, surfaceFilter, modeFilter, scenarioFilter, search, locale]);
 
   if (skills.length === 0) {
     return <div className="tab-empty">{t('examples.emptyNoSkills')}</div>;
@@ -435,36 +390,6 @@ export function ExamplesTab({ skills: rawSkills, onUsePrompt }: Props) {
             </button>
           ))}
         </div>
-        {collectionCount > 0 || collectionFilter !== 'all' ? (
-          <div
-            className="examples-filter-row"
-            role="tablist"
-            aria-label="Collection"
-          >
-            <span className="examples-filter-label">Collection</span>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={collectionFilter === 'all'}
-              className={`filter-pill ${collectionFilter === 'all' ? 'active' : ''}`}
-              onClick={() => setCollectionFilter('all')}
-            >
-              {t('examples.modeAll')}
-              <span className="filter-pill-count">{skills.length}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={collectionFilter === 'html-anything'}
-              className={`filter-pill ${collectionFilter === 'html-anything' ? 'active' : ''}`}
-              data-testid="examples-collection-html-anything"
-              onClick={() => setCollectionFilter('html-anything')}
-            >
-              {SURFACE_COLLECTIONS['html-anything'].label}
-              <span className="filter-pill-count">{collectionCount}</span>
-            </button>
-          </div>
-        ) : null}
         <div
           className="examples-filter-row"
           role="tablist"
@@ -824,14 +749,6 @@ function ExampleCard({
 
 function tagForSkill(skill: SkillSummary, t: TranslateFn): string {
   if (skill.mode === 'image' || skill.surface === 'image') return t('examples.tagImage');
-  if (isHyperFramesSkill(skill)) {
-    // HyperFrames / HTML Video are an HTML-composition path rendered to MP4,
-    // not a generic generative-video prompt. The gallery label keeps them
-    // distinct from the Video surface pill and the tagVideo copy.
-    return `${skill.id} ${skill.name}`.toLowerCase().includes('hyperframes')
-      ? 'HyperFrames'
-      : 'HTML video';
-  }
   if (skill.mode === 'video' || skill.surface === 'video') return t('examples.tagVideo');
   if (skill.mode === 'audio' || skill.surface === 'audio') return t('examples.tagAudio');
   if (skill.mode === 'deck') return t('examples.tagSlideDeck');

@@ -169,14 +169,6 @@ import { resolvePlanTier } from './collab/team-plan';
 import { deriveTabIdentityScope, UNSET_ACCOUNT_BUCKET } from './collab/tab-scope';
 import { CommunityView } from './components/CommunityView';
 import { seedHomeComposerPrompt } from './components/HomeView';
-import { requestHomeChip } from './runtime/home-intent';
-import {
-  requestSurfaceCollection,
-  requestSurfaceTemplate,
-  resolveSurfaceStart,
-  surfaceStartAction,
-} from './surface-catalog';
-import { localizeSkillPrompt } from './i18n/content';
 import {
   createPluginUseHandoff,
   stashHomePromptHandoff,
@@ -5689,56 +5681,6 @@ function AppInner() {
       ),
     [designSystems, config.disabledDesignSystems],
   );
-
-  // `/start/:surface` is a marketing deep link onto EXISTING local entries:
-  // a one-shot Home chip intent (including Prototype scene aliases) or a
-  // discovery collection. It never creates a project or a new ProjectKind by
-  // itself. The route is replaced with the plain destination so a refresh
-  // does not re-apply the one-shot, and an unknown `/start/...` path is
-  // normalized back to Home instead of stranding the user.
-  const appliedSurfaceStartRef = useRef<string | null>(null);
-  const surfaceStartIntent = route.kind === 'home' ? route.start ?? null : null;
-  useEffect(() => {
-    if (route.kind !== 'home') {
-      appliedSurfaceStartRef.current = null;
-      return;
-    }
-    if (!surfaceStartIntent) {
-      appliedSurfaceStartRef.current = null;
-      if (typeof window !== 'undefined' && /^\/start(?:\/|$)/.test(window.location.pathname)) {
-        navigate({ kind: 'home', view: 'home' }, { replace: true });
-      }
-      return;
-    }
-    const key = JSON.stringify(surfaceStartIntent);
-    if (appliedSurfaceStartRef.current === key) return;
-    appliedSurfaceStartRef.current = key;
-
-    const action = surfaceStartAction(resolveSurfaceStart(surfaceStartIntent));
-    if (action.kind === 'collection') {
-      requestSurfaceCollection(action.collectionId);
-      navigate({ kind: 'home', view: action.view }, { replace: true });
-      return;
-    }
-    if (action.kind === 'chip') {
-      const template = action.templateId
-        ? enabledSkills.find((skill) => skill.id === action.templateId) ?? null
-        : null;
-      // Only prototype/deck templates have a Start-from rail to claim; a
-      // media template must not leave a latch that a later panel silently
-      // applies to the wrong tab.
-      if (template && (template.mode === 'prototype' || template.mode === 'deck')) {
-        requestSurfaceTemplate(template.id);
-      }
-      const seededPrompt = (template ? localizeSkillPrompt(locale, template) : undefined)
-        || action.seedPrompt;
-      if (seededPrompt) seedHomeComposerPrompt(seededPrompt);
-      requestHomeChip(action.chipId);
-      navigate({ kind: 'home', view: action.view }, { replace: true });
-      return;
-    }
-    navigate({ kind: 'home', view: action.view }, { replace: true });
-  }, [enabledSkills, locale, route.kind, surfaceStartIntent]);
 
   const handleCloseSettings = () => {
     // Closing Settings is still the canonical "I'm done" gesture now that

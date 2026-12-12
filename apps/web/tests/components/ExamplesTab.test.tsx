@@ -11,7 +11,6 @@ import {
   exportAsZip,
   openSandboxedPreviewInNewTab,
 } from '../../src/runtime/exports';
-import { requestSurfaceCollection } from '../../src/surface-catalog';
 import type { SkillSummary } from '../../src/types';
 
 vi.mock('../../src/providers/registry', () => ({
@@ -401,68 +400,5 @@ describe('ExamplesTab', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'live-dashboard preview' })).toBeNull();
-  });
-});
-
-describe('ExamplesTab discovery collections', () => {
-  const collectionSkills: SkillSummary[] = [
-    skill({
-      id: 'html-anything-deck',
-      name: 'HTML Anything deck',
-      mode: 'deck',
-      scenario: 'design',
-      upstream: 'https://github.com/nexu-io/html-anything',
-    }),
-    skill({
-      id: 'video-hyperframes',
-      name: 'HyperFrames video',
-      mode: 'video',
-      surface: 'video',
-      scenario: 'video',
-      upstream: 'https://github.com/nexu-io/html-anything',
-    }),
-    skill({
-      id: 'plain-video',
-      name: 'Plain product video',
-      mode: 'video',
-      surface: 'video',
-      scenario: 'marketing',
-    }),
-  ];
-
-  it('aggregates the HTML Anything collection from od.upstream metadata only', () => {
-    render(<ExamplesTab skills={collectionSkills} onUsePrompt={vi.fn()} />);
-
-    fireEvent.click(screen.getByTestId('examples-collection-html-anything'));
-
-    expect(screen.getByTestId('example-card-html-anything-deck')).toBeTruthy();
-    expect(screen.getByTestId('example-card-video-hyperframes')).toBeTruthy();
-    expect(screen.queryByTestId('example-card-plain-video')).toBeNull();
-
-    fireEvent.click(
-      within(screen.getByRole('tablist', { name: 'Collection' }))
-        .getByRole('tab', { name: /All/ }),
-    );
-    expect(screen.getByTestId('example-card-plain-video')).toBeTruthy();
-  });
-
-  it('lands directly on the collection when a surface deep link parks it', () => {
-    requestSurfaceCollection('html-anything');
-    render(<ExamplesTab skills={collectionSkills} onUsePrompt={vi.fn()} />);
-
-    expect(
-      screen.getByTestId('examples-collection-html-anything').getAttribute('aria-selected'),
-    ).toBe('true');
-    expect(screen.queryByTestId('example-card-plain-video')).toBeNull();
-  });
-
-  it('labels HyperFrames and HTML video apart from generic media', () => {
-    render(<ExamplesTab skills={collectionSkills} onUsePrompt={vi.fn()} />);
-
-    const hyperframes = screen.getByTestId('example-card-video-hyperframes');
-    expect(within(hyperframes).getByText('HyperFrames')).toBeTruthy();
-
-    const plainVideo = screen.getByTestId('example-card-plain-video');
-    expect(within(plainVideo).getByText('Video')).toBeTruthy();
   });
 });

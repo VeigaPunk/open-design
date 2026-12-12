@@ -1547,9 +1547,8 @@ function escapeAttr(value: string): string {
 // in-memory shim BEFORE any user script runs so those decks degrade
 // gracefully. Live host previews may additionally seed isolated local progress;
 // exports and unhosted documents retain the in-memory fallback.
-// allow-popups (without allow-popups-to-escape-sandbox and without
-// allow-same-origin) lets target="_blank" links and window.open open
-// sandboxed popups while keeping origin isolation.
+// allow-popups and allow-popups-to-escape-sandbox are needed for 
+// links with target="_blank" to work in the sandboxed preview.
 // Empty hrefs return to the top; element anchors scroll into view.
 // Hash routers keep their same-document route and browser history.
 function injectSandboxShim(doc: string, persistStorage = false, seed?: SrcdocOptions['previewStorageSeed']): string {

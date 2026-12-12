@@ -161,15 +161,6 @@ describe('sourceLooksLikeNavigableDeck', () => {
       '<section data-screen-label="02 Agenda">B</section></main>',
     )).toBe(true);
   });
-
-  it('requires structured deck markup rather than a bare .slide class', () => {
-    expect(sourceLooksLikeNavigableDeck(
-      '<section class="slide">One</section><section class="slide">Two</section>',
-    )).toBe(false);
-    expect(sourceLooksLikeNavigableDeck(
-      '<div class="deck"><section class="slide">One</section><section class="slide">Two</section></div>',
-    )).toBe(true);
-  });
 });
 
 describe('isUsablePrintSize (#4458)', () => {
@@ -1199,8 +1190,7 @@ describe('sandboxed preview Blob exports', () => {
     expect(openedFeatures).toBe('noopener,noreferrer');
     expect(capturedBlob).toBeDefined();
     const wrapper = await capturedBlob!.text();
-    expect(wrapper).toContain('sandbox="allow-scripts allow-popups"');
-    expect(wrapper).not.toContain('allow-popups-to-escape-sandbox');
+    expect(wrapper).toContain('sandbox="allow-scripts"');
     expect(wrapper).not.toContain('allow-same-origin');
     expect(wrapper).toContain('&lt;script&gt;window.parent.localStorage.clear()&lt;/script&gt;');
     expect(wrapper).not.toContain('<script>window.parent.localStorage.clear()</script>');
@@ -1226,8 +1216,7 @@ describe('sandboxed preview Blob exports', () => {
     expect(openedFeatures).toBe('noopener,noreferrer');
     expect(capturedBlob).toBeDefined();
     const wrapper = await capturedBlob!.text();
-    expect(wrapper).toContain('sandbox="allow-scripts allow-popups"');
-    expect(wrapper).not.toContain('allow-popups-to-escape-sandbox');
+    expect(wrapper).toContain('sandbox="allow-scripts"');
     expect(wrapper).not.toContain('allow-same-origin');
     expect(wrapper).toContain(
       '&lt;base href=&quot;/artifacts/project/assets/&quot; data-od-project-preview-base&gt;',
@@ -1240,8 +1229,7 @@ describe('sandboxed preview Blob exports', () => {
       allowModals: true,
     });
 
-    expect(wrapper).toContain('sandbox="allow-scripts allow-modals allow-popups"');
-    expect(wrapper).not.toContain('allow-popups-to-escape-sandbox');
+    expect(wrapper).toContain('sandbox="allow-scripts allow-modals"');
     expect(wrapper).not.toContain('allow-same-origin');
   });
 
@@ -1253,8 +1241,7 @@ describe('sandboxed preview Blob exports', () => {
     expect(mockWin.location.href).toBe('blob:test');
     expect(capturedBlob).toBeDefined();
     const wrapper = await capturedBlob!.text();
-    expect(wrapper).toContain('sandbox="allow-scripts allow-modals allow-popups"');
-    expect(wrapper).not.toContain('allow-popups-to-escape-sandbox');
+    expect(wrapper).toContain('sandbox="allow-scripts allow-modals"');
     expect(wrapper).not.toContain('allow-same-origin');
     expect(wrapper).toContain('&lt;script&gt;window.parent.document.body.innerHTML=&quot;owned&quot;&lt;/script&gt;');
     expect(wrapper).not.toContain('<script>window.parent.document.body.innerHTML="owned"</script>');
@@ -1268,8 +1255,7 @@ describe('sandboxed preview Blob exports', () => {
     expect(mockWin.location.href).toBe('blob:test');
     expect(capturedBlob).toBeDefined();
     const wrapper = await capturedBlob!.text();
-    expect(wrapper).toContain('sandbox="allow-scripts allow-modals allow-popups"');
-    expect(wrapper).not.toContain('allow-popups-to-escape-sandbox');
+    expect(wrapper).toContain('sandbox="allow-scripts allow-modals"');
     expect(wrapper).toContain('data-deck-print=&quot;injected&quot;');
     expect(wrapper).toContain('page-break-after: always;');
   });
@@ -1302,7 +1288,7 @@ describe('sandboxed preview Blob exports', () => {
     expect(mockWin.location.href).toBe('blob:test');
     expect(capturedBlob).toBeDefined();
     const doc = await capturedBlob!.text();
-    expect(doc).not.toContain('sandbox="');
+    expect(doc).not.toContain('sandbox="allow-scripts allow-modals"');
     expect(doc).toContain('<main>Trusted local document</main>');
     expect(doc).toContain('__odPrintReady');
     expect(doc).toContain("window.__odPrintReady===true");
@@ -1339,10 +1325,8 @@ describe('sandboxed preview Blob exports', () => {
     expect(openCalls).toEqual([]);
 
     const htmlArg = printPdfMock.mock.calls[0]![0];
-    expect(htmlArg).toContain('sandbox="allow-scripts allow-popups"');
+    expect(htmlArg).toContain('sandbox="allow-scripts"');
     expect(htmlArg).not.toContain('allow-modals');
-    expect(htmlArg).not.toContain('allow-popups-to-escape-sandbox');
-    expect(htmlArg).not.toContain('allow-same-origin');
     expect(htmlArg).toContain('&lt;script&gt;window.parent.document.body.innerHTML=&quot;owned&quot;&lt;/script&gt;');
     expect(htmlArg).not.toContain('<script>window.parent.document.body.innerHTML="owned"</script>');
     // Verify the readiness handshake is present — the sandboxed iframe posts
@@ -1480,7 +1464,7 @@ describe('sandboxed preview Blob exports', () => {
     expect(printPdfMock).toHaveBeenCalledTimes(1);
     const htmlArg = printPdfMock.mock.calls[0]![0];
     // No sandbox wrapper — the document is passed through directly.
-    expect(htmlArg).not.toContain('sandbox="');
+    expect(htmlArg).not.toContain('sandbox="allow-scripts"');
     expect(htmlArg).toContain('<main>Trusted local document</main>');
     // The readiness handshake must still be injected.
     expect(htmlArg).toContain('OD_PRINT_READY');

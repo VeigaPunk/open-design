@@ -2247,7 +2247,7 @@ describe('FileViewer SVG artifacts', () => {
     expect(markup).toContain('data-od-render-mode="url-load" data-od-active="true"');
     expect(markup).toContain('data-od-render-mode="srcdoc" data-od-active="false"');
     expect(markup).toContain('src="/api/projects/project-1/raw/page.html?v=1710000000&amp;r=0&amp;odPreviewBridge=scroll&amp;odPreviewBridge=selection&amp;odPreviewBridge=snapshot&amp;odPreviewBridge=observability&amp;odPreviewEpoch=preview-document-');
-    expect(markup).toContain('sandbox="allow-scripts allow-forms allow-downloads allow-popups"');
+    expect(markup).toContain('sandbox="allow-scripts allow-forms allow-downloads"');
   });
 
   it('does not mint a second preview capability for Workspace URL-load HTML', () => {
@@ -5256,7 +5256,7 @@ describe('FileViewer SVG artifacts', () => {
 
     await waitFor(() => {
       const frame = document.body.querySelector('.present-overlay iframe');
-      expect(frame?.getAttribute('sandbox')).toBe('allow-scripts allow-forms allow-downloads allow-popups');
+      expect(frame?.getAttribute('sandbox')).toBe('allow-scripts allow-forms allow-downloads');
       expect(frame?.getAttribute('data-od-render-mode')).toBe('url-load');
     });
     expect(container.querySelector('.html-viewer.is-tab-present')).toBeTruthy();
@@ -5348,7 +5348,7 @@ describe('FileViewer SVG artifacts', () => {
     render(<FileViewer projectId="project-1" projectKind="prototype" file={file} />);
 
     const frame = await screen.findByTestId('react-component-preview-frame');
-    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-forms allow-downloads allow-popups');
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-forms allow-downloads');
   });
 
   it('disables React component sharing controls for viewer-only shared projects', async () => {
@@ -5560,7 +5560,7 @@ describe('FileViewer SVG artifacts', () => {
     expect(markup).toContain('data-od-render-mode="srcdoc" data-od-active="true"');
     expect(markup).toContain('data-od-render-mode="url-load" data-od-active="false"');
     expect(markup).not.toContain('data-od-lazy-srcdoc-transport');
-    expect(markup).toContain('sandbox="allow-scripts allow-forms allow-downloads allow-popups"');
+    expect(markup).toContain('sandbox="allow-scripts allow-forms allow-downloads"');
   });
 
   it('falls back to srcDoc when the HTML body looks deck-shaped even without an isDeck hint', () => {
@@ -5581,7 +5581,7 @@ describe('FileViewer SVG artifacts', () => {
 
     const markup = renderToStaticMarkup(
       <FileViewer projectId="project-1" projectKind="prototype" file={file}
-        liveHtml={'<html><body><div class="deck"><section class="slide">one</section><section class="slide">two</section></div></body></html>'}
+        liveHtml={'<html><body><section class="slide">one</section><section class="slide">two</section></body></html>'}
       />,
     );
 
@@ -7934,13 +7934,11 @@ describe('FileViewer SVG artifacts', () => {
     expect(options.deck).toBe(true);
     expect(options.baseHref).toBe('/api/projects/project-1/raw/');
 
-    // Bare `.slide` is carousel/testimonial markup too; only structured deck
-    // navigation may switch version previews into deck mode.
     expect(fileVersionPreviewOptions(
       'project-1',
       'slides.html',
       '<section class="slide">A</section><section class="slide">B</section>',
-    ).deck).toBe(false);
+    ).deck).toBe(true);
 
     expect(fileVersionPreviewOptions(
       'project-1',
@@ -8841,240 +8839,6 @@ describe('FileViewer SVG artifacts', () => {
     expect(saveTemplateMock).not.toHaveBeenCalled();
     expect(promptSpy).not.toHaveBeenCalled();
     promptSpy.mockRestore();
-  });
-
-  it('allows popups in ordinary HTML previews while keeping them sandboxed', () => {
-    const file = baseFile({
-      name: 'popup-page.html',
-      path: 'popup-page.html',
-      mime: 'text/html',
-      kind: 'html',
-    });
-
-    const { container } = render(
-      <FileViewer
-        projectId="project-1"
-        projectKind="prototype"
-        file={file}
-        liveHtml="<html><body><a href='https://example.com' target='_blank'>Open</a></body></html>"
-      />,
-    );
-
-    const sandboxedFrames = Array.from(container.querySelectorAll('iframe[sandbox]'));
-    expect(sandboxedFrames.length).toBeGreaterThan(0);
-    for (const frame of sandboxedFrames) {
-      const sandbox = frame.getAttribute('sandbox') ?? '';
-      expect(sandbox).toBe('allow-scripts allow-forms allow-downloads allow-popups');
-      expect(sandbox).not.toContain('allow-popups-to-escape-sandbox');
-      expect(sandbox).not.toContain('allow-same-origin');
-    }
-  });
-
-  it('does not enter deck mode for bare .slide carousels but keeps real deck navigation', () => {
-    const carousel = baseFile({
-      name: 'carousel.html',
-      path: 'carousel.html',
-      mime: 'text/html',
-      kind: 'html',
-    });
-
-    const { container, unmount } = render(
-      <FileViewer
-        projectId="project-1"
-        projectKind="prototype"
-        file={carousel}
-        liveHtml='<html><body><section class="slide">One</section><section class="slide">Two</section></body></html>'
-      />,
-    );
-
-    expect(container.querySelector('.deck-nav')).toBeNull();
-    expect(container.querySelector('.deck-floating-nav')).toBeNull();
-    expect(container.querySelector('.deck-thumbnail-rail')).toBeNull();
-    expect(container.querySelector('.deck-thumbnail-toolbar-toggle')).toBeNull();
-    expect(container.textContent).not.toContain('— / —');
-    unmount();
-
-    const realDeck = baseFile({
-      name: 'real-deck.html',
-      path: 'real-deck.html',
-      mime: 'text/html',
-      kind: 'html',
-    });
-    const { container: deckContainer } = render(
-      <FileViewer
-        projectId="project-1"
-        projectKind="prototype"
-        file={realDeck}
-        liveHtml={'<html><body><div class="deck"><section class="slide">One</section><section class="slide">Two</section></div></body></html>'}
-      />,
-    );
-
-    const floatingNav = deckContainer.querySelector('.deck-floating-nav') as HTMLElement | null;
-    expect(floatingNav).toBeTruthy();
-    expect(within(floatingNav!).getByRole('button', { name: 'Previous slide' })).toBeTruthy();
-    expect(within(floatingNav!).getByRole('button', { name: 'Next slide' })).toBeTruthy();
-  });
-
-  it('shows an accessible retry state when a video preview fails to load', () => {
-    const file = baseFile({
-      name: 'clip.mp4',
-      path: 'clip.mp4',
-      mime: 'video/mp4',
-      kind: 'video',
-    });
-
-    const { container } = render(
-      <FileViewer projectId="project-1" projectKind="prototype" file={file} />,
-    );
-
-    const video = container.querySelector('video') as HTMLVideoElement | null;
-    expect(video).toBeTruthy();
-    expect(video!.controls).toBe(true);
-    expect(video!.getAttribute('src')).toContain('r=0');
-    expect(screen.queryByTestId('video-load-error')).toBeNull();
-
-    fireEvent.error(video!);
-
-    const alert = screen.getByTestId('video-load-error');
-    expect(alert.getAttribute('role')).toBe('alert');
-    expect(alert.textContent).toContain('Could not load video "clip.mp4".');
-
-    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
-
-    expect(screen.queryByTestId('video-load-error')).toBeNull();
-    const retriedVideo = container.querySelector('video') as HTMLVideoElement;
-    expect(retriedVideo).not.toBe(video);
-    expect(retriedVideo.getAttribute('src')).toContain('&r=1');
-  });
-
-  it('shows an accessible retry state when an audio preview fails to load', () => {
-    const file = baseFile({
-      name: 'voice.mp3',
-      path: 'voice.mp3',
-      mime: 'audio/mpeg',
-      kind: 'audio',
-    });
-
-    const { container } = render(
-      <FileViewer projectId="project-1" projectKind="prototype" file={file} />,
-    );
-
-    const audio = container.querySelector('audio') as HTMLAudioElement | null;
-    expect(audio).toBeTruthy();
-    expect(audio!.controls).toBe(true);
-    expect(audio!.getAttribute('src')).toContain('r=0');
-    expect(screen.queryByTestId('audio-load-error')).toBeNull();
-
-    fireEvent.error(audio!);
-
-    const alert = screen.getByTestId('audio-load-error');
-    expect(alert.getAttribute('role')).toBe('alert');
-    expect(alert.textContent).toContain('Could not load audio "voice.mp3".');
-
-    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
-
-    expect(screen.queryByTestId('audio-load-error')).toBeNull();
-    const retriedAudio = container.querySelector('audio') as HTMLAudioElement;
-    expect(retriedAudio).not.toBe(audio);
-    expect(retriedAudio.getAttribute('src')).toContain('&r=1');
-  });
-
-  it('shows a truncation notice and live thumbnails for a deck past the static cap', async () => {
-    class IdleIntersectionObserver {
-      observe() {}
-      disconnect() {}
-      unobserve() {}
-    }
-    vi.stubGlobal(
-      'IntersectionObserver',
-      IdleIntersectionObserver as unknown as typeof IntersectionObserver,
-    );
-    const slides = Array.from(
-      { length: 201 },
-      (_, index) => `<section class="slide">Slide ${index + 1}</section>`,
-    ).join('');
-    const file = baseFile({
-      name: 'long-deck.html',
-      path: 'long-deck.html',
-      mime: 'text/html',
-      kind: 'html',
-    });
-
-    const { container } = render(
-      <FileViewer
-        projectId="project-1"
-        projectKind="prototype"
-        file={file}
-        isDeck
-        liveHtml={`<html><head><style>.slide { width: 1920px; height: 1080px; }</style></head><body><div class="deck">${slides}</div></body></html>`}
-      />,
-    );
-
-    const notice = screen.getByTestId('deck-thumbnail-truncation-notice');
-    expect(notice.getAttribute('role')).toBe('status');
-    expect(notice.textContent).toContain('Static thumbnails capped at 200 of 201 slides.');
-    expect(notice.textContent).toContain('Showing live thumbnails for all 201 slides.');
-    expect(container.querySelectorAll('.deck-thumbnail-button')).toHaveLength(201);
-    expect(container.querySelector('.deck-floating-count')?.textContent).toContain('201');
-    await waitFor(() => {
-      expect(container.querySelectorAll('.deck-thumbnail-frame iframe').length).toBeGreaterThan(0);
-    });
-  });
-
-  it('debounces polite deck page announcements to the settled slide', async () => {
-    const slides = Array.from(
-      { length: 10 },
-      (_, index) => `<section class="slide">Slide ${index + 1}</section>`,
-    ).join('');
-    const file = baseFile({
-      name: 'announced-deck.html',
-      path: 'announced-deck.html',
-      mime: 'text/html',
-      kind: 'html',
-    });
-
-    const { container } = render(
-      <FileViewer
-        projectId="project-1"
-        projectKind="prototype"
-        file={file}
-        liveHtml={`<html><body><div class="deck">${slides}</div></body></html>`}
-      />,
-    );
-
-    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
-    const announcement = screen.getByTestId('deck-page-announcement');
-    expect(announcement.getAttribute('aria-live')).toBe('polite');
-    expect(announcement.getAttribute('aria-atomic')).toBe('true');
-    expect(announcement.textContent).toBe('');
-    expect(container.querySelector('.deck-floating-count')?.getAttribute('aria-live')).toBeNull();
-
-    const postSlideState = (active: number) => {
-      window.dispatchEvent(new MessageEvent('message', {
-        source: frame.contentWindow,
-        data: { type: 'od:slide-state', active, count: 10 },
-      }));
-    };
-
-    await act(async () => {
-      postSlideState(0);
-      await new Promise((resolve) => window.setTimeout(resolve, 40));
-      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
-      postSlideState(1);
-      await new Promise((resolve) => window.setTimeout(resolve, 40));
-      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
-      postSlideState(2);
-      await new Promise((resolve) => window.setTimeout(resolve, 40));
-      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
-      postSlideState(3);
-      await new Promise((resolve) => window.setTimeout(resolve, 40));
-      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
-    });
-
-    await act(async () => {
-      await new Promise((resolve) => window.setTimeout(resolve, 300));
-    });
-    expect(screen.getByTestId('deck-page-announcement').textContent).toBe('Slide 4 / 10');
   });
 });
 
