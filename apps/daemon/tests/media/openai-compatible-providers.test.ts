@@ -442,6 +442,287 @@ describe('OpenAI-compatible media providers', () => {
     expect(bytes.length).toBeGreaterThan(0);
   });
 
+  it('routes Model Studio custom-image reference images to /images/generations with a top-level image field', async () => {
+    await writeConfig({
+      providers: {
+        'custom-image': {
+          apiKey: 'dashscope-test-key',
+          baseUrl: 'https://ws-demo.cn-beijing.maas.aliyuncs.com/compatible-mode/v1',
+          model: 'qwen-image-3.0-pro',
+        },
+      },
+    });
+    const projectDir = path.join(projectsRoot, 'project-1');
+    await mkdir(projectDir, { recursive: true });
+    await writeFile(
+      path.join(projectDir, 'reference.png'),
+      Buffer.from(PNG_BASE64, 'base64'),
+    );
+
+    const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
+      expect(String(input)).toBe('https://ws-demo.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/images/generations');
+      expect(init?.method).toBe('POST');
+      expect(init?.headers).toMatchObject({
+        authorization: 'Bearer dashscope-test-key',
+        'content-type': 'application/json',
+      });
+      const body = JSON.parse(String(init?.body));
+      expect(body.prompt).toBe('Place this reference logo centered on a white background');
+      expect(body.model).toBe('qwen-image-3.0-pro');
+      expect(body.n).toBe(1);
+      expect(body.size).toBe('1024x1024');
+      // Model Studio's I2I extension field: a bare string (URL or
+      // `data:{mime};base64,{data}`), never the OpenAI edits array.
+      expect(body.image).toMatch(/^data:image\/png;base64,/);
+      expect(body).not.toHaveProperty('images');
+      // Model Studio only honours response_format on its qwen-image
+      // generation/editing models, so it is not sent on this route.
+      expect(body).not.toHaveProperty('response_format');
+      return new Response(JSON.stringify({
+        data: [{ b64_json: PNG_BASE64 }],
+      }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'custom-image',
+      prompt: 'Place this reference logo centered on a white background',
+      image: 'reference.png',
+      output: 'model-studio-i2i.png',
+    });
+
+    expect(result.providerId).toBe('custom-image');
+    expect(result.providerNote).toContain('custom-image/qwen-image-3.0-pro');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const bytes = await readFile(path.join(projectDir, 'model-studio-i2i.png'));
+    expect(bytes.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    'https://ws-demo.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+    'https://ws-demo.us-east-1.maas.aliyuncs.com/compatible-mode/v1',
+    'https://ws-demo.eu-central-1.maas.aliyuncs.com/compatible-mode/v1',
+    'https://ws-demo.ap-northeast-1.maas.aliyuncs.com/compatible-mode/v1',
+    'https://ws-demo.cn-hongkong.maas.aliyuncs.com/compatible-mode/v1',
+    'https://trial.cn-beijing.maas.aliyuncs.com/compatible-mode/v1',
+    'https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+    'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+    'https://dashscope-us.aliyuncs.com/compatible-mode/v1',
+    'https://cn-hongkong.dashscope.aliyuncs.com/compatible-mode/v1',
+    'https://coding-intl.dashscope.aliyuncs.com/v1',
+    // Host casing and a trailing slash must not change the classification.
+    'https://DASHSCOPE-INTL.ALIYUNCS.COM/compatible-mode/v1/',
+  ])('routes reference images for the Model Studio host %s to /images/generations', async (baseUrl) => {
+    await writeConfig({
+      providers: {
+        'custom-image': {
+          apiKey: 'dashscope-test-key',
+          baseUrl,
+          model: 'qwen-image-3.0-pro',
+        },
+      },
+    });
+    const projectDir = path.join(projectsRoot, 'project-1');
+    await mkdir(projectDir, { recursive: true });
+    await writeFile(
+      path.join(projectDir, 'reference.png'),
+      Buffer.from(PNG_BASE64, 'base64'),
+    );
+
+    const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
+      // URL parsing lowercases the host, so normalize the expectation too.
+      expect(String(input)).toBe(new URL(`${baseUrl.replace(/\/+$/, '')}/images/generations`).toString());
+      expect(init?.method).toBe('POST');
+      const body = JSON.parse(String(init?.body));
+      expect(body.image).toMatch(/^data:image\/png;base64,/);
+      expect(body).not.toHaveProperty('images');
+      return new Response(JSON.stringify({
+        data: [{ b64_json: PNG_BASE64 }],
+      }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'custom-image',
+      prompt: 'Place this reference logo centered on a white background',
+      image: 'reference.png',
+      output: 'model-studio-host.png',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    'https://images.example.cn-beijing.aliyuncs.com/v1',
+    'https://oss.aliyuncs.com/v1',
+    'https://proxy.example.test/v1',
+    'https://api.openai.com/v1',
+    'http://localhost:8080/v1',
+  ])('keeps the generic /images/edits route for the non-Model-Studio base URL %s', async (baseUrl) => {
+    await writeConfig({
+      providers: {
+        'custom-image': {
+          apiKey: 'other-test-key',
+          baseUrl,
+          model: 'acme-image-edit-model',
+        },
+      },
+    });
+    const projectDir = path.join(projectsRoot, 'project-1');
+    await mkdir(projectDir, { recursive: true });
+    await writeFile(
+      path.join(projectDir, 'reference.png'),
+      Buffer.from(PNG_BASE64, 'base64'),
+    );
+
+    const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
+      expect(String(input)).toBe(`${baseUrl.replace(/\/+$/, '')}/images/edits`);
+      expect(init?.method).toBe('POST');
+      const body = JSON.parse(String(init?.body));
+      expect(body.images).toHaveLength(1);
+      expect(body.images[0]?.image_url).toMatch(/^data:image\/png;base64,/);
+      expect(body).not.toHaveProperty('image');
+      return new Response(JSON.stringify({
+        data: [{ b64_json: PNG_BASE64 }],
+      }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'custom-image',
+      prompt: 'Turn this reference into a blueprint-style UI illustration',
+      image: 'reference.png',
+      output: 'generic-edits.png',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rewrites a Model Studio edits base URL back to /images/generations for reference images', async () => {
+    await writeConfig({
+      providers: {
+        'custom-image': {
+          apiKey: 'dashscope-test-key',
+          baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1/images/edits',
+          model: 'qwen-image-3.0-pro',
+        },
+      },
+    });
+    const projectDir = path.join(projectsRoot, 'project-1');
+    await mkdir(projectDir, { recursive: true });
+    await writeFile(
+      path.join(projectDir, 'reference.png'),
+      Buffer.from(PNG_BASE64, 'base64'),
+    );
+
+    const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
+      expect(String(input)).toBe('https://dashscope.aliyuncs.com/compatible-mode/v1/images/generations');
+      const body = JSON.parse(String(init?.body));
+      expect(body.image).toMatch(/^data:image\/png;base64,/);
+      return new Response(JSON.stringify({
+        data: [{ b64_json: PNG_BASE64 }],
+      }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'custom-image',
+      prompt: 'Place this reference logo centered on a white background',
+      image: 'reference.png',
+      output: 'model-studio-edits-base.png',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the empty-body message unchanged for a text-only request on /images/generations', async () => {
+    await writeConfig({
+      providers: {
+        'custom-image': {
+          apiKey: 'proxy-test-key',
+          baseUrl: 'https://proxy.example.test/v1',
+          model: 'acme-image-model',
+        },
+      },
+    });
+
+    const fetchMock = vi.fn(async () => new Response('', { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'custom-image',
+      prompt: 'A product render on white seamless paper',
+      output: 'missing-generations-route.png',
+    })).rejects.toThrow(/^custom image 404: $/);
+  });
+
+  it('reports a diagnostic message when the edits route answers 404 with an empty body', async () => {
+    await writeConfig({
+      providers: {
+        'custom-image': {
+          apiKey: 'proxy-test-key',
+          baseUrl: 'https://proxy.example.test/v1',
+          model: 'acme-image-edit-model',
+        },
+      },
+    });
+    const projectDir = path.join(projectsRoot, 'project-1');
+    await mkdir(projectDir, { recursive: true });
+    await writeFile(
+      path.join(projectDir, 'reference.png'),
+      Buffer.from(PNG_BASE64, 'base64'),
+    );
+
+    const fetchMock = vi.fn(async () => new Response('', { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'custom-image',
+      prompt: 'Turn this reference into a blueprint-style UI illustration',
+      image: 'reference.png',
+      output: 'missing-edits-route.png',
+    })).rejects.toThrow(
+      /custom image 404: \(empty response body\) — the provider endpoint has no \/images\/edits route; reference images need a provider that accepts them on \/images\/generations/,
+    );
+  });
+
   it('renders ImageRouter images through the OpenAI-compatible JSON endpoint', async () => {
     process.env.OD_IMAGEROUTER_API_KEY = 'ir-test-key';
 
