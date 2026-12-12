@@ -24,12 +24,17 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WhatsNewPopup } from '../../src/components/WhatsNewPopup';
-import { fetchWhatsNew, openExternalUrl } from '../../src/providers/registry';
+import {
+  fetchLatestGithubReleaseInfo,
+  fetchWhatsNew,
+  openExternalUrl,
+} from '../../src/providers/registry';
 import { WHATS_NEW_LAST_SEEN_STORAGE_KEY } from '../../src/lib/whats-new';
 import { I18nProvider } from '../../src/i18n';
 import type { WhatsNewResponse } from '../../src/types';
 
 vi.mock('../../src/providers/registry', () => ({
+  fetchLatestGithubReleaseInfo: vi.fn(),
   fetchWhatsNew: vi.fn(),
   openExternalUrl: vi.fn(),
 }));
@@ -106,6 +111,7 @@ beforeEach(() => {
   // A highlight id the user has not seen yet → decision resolves to "show".
   window.localStorage.setItem(WHATS_NEW_LAST_SEEN_STORAGE_KEY, 'highlight-0-15-0');
   appVersion.current = RUNNING_APP_VERSION;
+  vi.mocked(fetchLatestGithubReleaseInfo).mockResolvedValue(null);
   autoLoadCover = true;
   coverImages.length = 0;
   vi.stubGlobal('Image', CoverImage);
@@ -399,6 +405,55 @@ describe('WhatsNewPopup actions', () => {
     fireEvent.click(await screen.findByTestId('whats-new-cta'));
 
     expect(mockedOpenExternalUrl).toHaveBeenCalledWith(RELEASES_INDEX_URL);
+  });
+
+  it('prefers the live latest-release URL when the document omits a link', async () => {
+    const latestReleaseUrl = 'https://github.com/nexu-io/open-design/releases/tag/v0.27.4';
+    vi.mocked(fetchLatestGithubReleaseInfo).mockResolvedValue({
+      tagName: 'v0.27.4',
+      htmlUrl: latestReleaseUrl,
+      stale: false,
+    });
+    mockedFetchWhatsNew.mockResolvedValue({
+      ...SHOW_PAYLOAD,
+      content: { ...SHOW_PAYLOAD.content!, linkUrl: undefined },
+    });
+
+    renderCard(true);
+    await waitFor(() => {
+      expect(fetchLatestGithubReleaseInfo).toHaveBeenCalled();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.click(screen.getByTestId('whats-new-cta'));
+
+    expect(mockedOpenExternalUrl).toHaveBeenCalledWith(latestReleaseUrl);
+  });
+
+  it('replaces a stale marketing /updates/ link with the live release URL', async () => {
+    const latestReleaseUrl = 'https://github.com/nexu-io/open-design/releases/tag/v0.27.4';
+    vi.mocked(fetchLatestGithubReleaseInfo).mockResolvedValue({
+      tagName: 'v0.27.4',
+      htmlUrl: latestReleaseUrl,
+      stale: false,
+    });
+    mockedFetchWhatsNew.mockResolvedValue({
+      ...SHOW_PAYLOAD,
+      content: { ...SHOW_PAYLOAD.content!, linkUrl: 'https://open-design.ai/updates/' },
+    });
+
+    renderCard(true);
+    await waitFor(() => {
+      expect(fetchLatestGithubReleaseInfo).toHaveBeenCalled();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    fireEvent.click(await screen.findByTestId('whats-new-cta'));
+
+    expect(mockedOpenExternalUrl).toHaveBeenCalledWith(latestReleaseUrl);
+    expect(mockedOpenExternalUrl).not.toHaveBeenCalledWith('https://open-design.ai/updates/');
   });
 });
 
