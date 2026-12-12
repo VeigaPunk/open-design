@@ -434,9 +434,11 @@ type DeployResultCard = {
   message?: string;
 };
 const MAX_BRIDGE_COORDINATE = 1_000_000;
-// Client-side prototype forms need submit events in every interactive preview.
-// The ordinary sandbox retains its opaque origin and cannot access host APIs.
-const HTML_PREVIEW_SANDBOX = 'allow-scripts allow-forms allow-downloads';
+// Client-side prototype forms need submit events in every interactive preview,
+// and artifact links may open real popups. `allow-popups` without
+// `allow-popups-to-escape-sandbox` keeps every popup sandboxed and
+// opaque-origin, so it cannot reach host APIs or inherit the preview's origin.
+const HTML_PREVIEW_SANDBOX = 'allow-scripts allow-forms allow-downloads allow-popups';
 // Powered-preview iframe attributes. `allow-same-origin` is what makes real
 // Workers / Web Storage / SharedArrayBuffer possible; it is safe here because
 // the powered iframe loads from the daemon's preview-only loopback host, which
@@ -3409,11 +3411,10 @@ function manualEditPatchKindToTracking(patch: ManualEditPatch): TrackingArtifact
 }
 
 function sourceLooksLikeDeckPreview(source: string | null | undefined): boolean {
-  if (!source) return false;
-  return (
-    /class\s*=\s*['"](?:[^'"]*\s)?slide(?:\s|['"])/i.test(source) ||
-    sourceLooksLikeNavigableDeck(source)
-  );
+  // Bare `.slide` is shared with carousels and static testimonial pages; only a
+  // deck that exposes real navigation (structured slides / deck-stage / legacy
+  // numbered screens) may enter deck mode.
+  return sourceLooksLikeNavigableDeck(source);
 }
 
 export function fileVersionPreviewOptions(
@@ -9962,6 +9963,11 @@ function HtmlViewer({
   // presentation (fullscreen stage + presenter popup) starts.
   const [presentEscHint, setPresentEscHint] = useState(false);
   const [deckThumbnailsCollapsed, setDeckThumbnailsCollapsed] = useState(false);
+  // Deck page changes are announced through a debounced live region below, so
+  // holding an arrow key does not flood a screen reader with every stop.
+  const [deckPageAnnouncement, setDeckPageAnnouncement] = useState('');
+  const lastDeckPageKeyRef = useRef<string | null>(null);
+  const deckPageScopeKeyRef = useRef(previewStateKey);
   const [speakerNotesEditMode, setSpeakerNotesEditMode] = useState(false);
   const [speakerNotesDraft, setSpeakerNotesDraft] = useState('');
   const [_speakerNotesSaving, setSpeakerNotesSaving] = useState(false);
@@ -10427,7 +10433,6 @@ function HtmlViewer({
   );
   const showSpeakerNotesPanel = source !== null && effectiveDeck && mode === 'preview';
   const activeSpeakerNote = speakerNotes[activeDeckSlideIndex] ?? '';
-  const deckSlideTotal = Math.max(deckSlideCount, speakerNotes.length, showDeckNavigation ? 1 : 0);
   // Fire the deck_viewer surface_view once per opened artifact, the first time
   // its HTML is recognized as a slide deck and the slide chrome mounts. This is
   // the entry/denominator for the deck experience funnel. Keyed by
@@ -11661,14 +11666,30 @@ function HtmlViewer({
   // saturating the main thread on entry. Decks we can't statically render
   // (external CSS, viewport-sized slides, no inline styles) keep the iframe
   // fallback via `parsedDeck = null`.
-  const parsedDeckThumbnails = useMemo(() => {
-    if (!effectiveDeck || !deckVisualSource) return null;
-    const parsed = parseDeckThumbnails(
-      deckVisualSource,
-      latestSrcDocPreviewBaseHref,
-    );
-    return parsed.renderable ? parsed : null;
-  }, [effectiveDeck, deckVisualSource, latestSrcDocPreviewBaseHref]);
+  const deckThumbnailParse = useMemo(
+    () => (!effectiveDeck || !deckVisualSource
+      ? null
+      : parseDeckThumbnails(deckVisualSource, latestSrcDocPreviewBaseHref)),
+    [effectiveDeck, deckVisualSource, latestSrcDocPreviewBaseHref],
+  );
+  // A deck over the static cap parses only its first N slides. Falling back to
+  // live iframe thumbnails for the whole deck keeps the rail honest instead of
+  // silently rendering a truncated prefix.
+  const deckThumbnailTruncated = Boolean(
+    deckThumbnailParse?.renderable && deckThumbnailParse.truncated,
+  );
+  const parsedDeckThumbnails =
+    deckThumbnailParse?.renderable && !deckThumbnailParse.truncated
+      ? deckThumbnailParse
+      : null;
+  // Count every slide the deck actually has, including slides past the static
+  // thumbnail cap, so the rail and the navigation counter agree (e.g. 201).
+  const deckSlideTotal = Math.max(
+    deckSlideCount,
+    deckThumbnailParse?.renderable ? deckThumbnailParse.totalSlides : 0,
+    speakerNotes.length,
+    showDeckNavigation ? 1 : 0,
+  );
   // Stable thunk so HtmlViewer's frequent re-renders (slide state, streaming
   // edits) never invalidate the memoized rail; the ref always calls the
   // freshest goToSlide closure.
@@ -16833,6 +16854,45 @@ function HtmlViewer({
   const showDeckThumbnailRail = effectiveDeck && source !== null && deckSlideTotal > 0 && !manualEditMode;
   const showDeckFloatingNav = effectiveDeck && deckSlideTotal > 0 && !manualEditMode && !inTabPresent;
   const deckNavTotal = Math.max(deckSlideTotal, activeDeckSlideIndex + 1, 1);
+  // Announce the settled deck page only. Rapid navigation (held arrow key,
+  // presenter remote) resets the timer, so intermediate stops stay silent.
+  useEffect(() => {
+    const scopeChanged = deckPageScopeKeyRef.current !== previewStateKey;
+    if (scopeChanged) {
+      deckPageScopeKeyRef.current = previewStateKey;
+      lastDeckPageKeyRef.current = null;
+      setDeckPageAnnouncement('');
+    }
+    if (!effectiveDeck || !showDeckNavigation || manualEditMode) {
+      lastDeckPageKeyRef.current = null;
+      setDeckPageAnnouncement('');
+      return;
+    }
+    const pageKey = `${activeDeckSlideIndex + 1}/${deckNavTotal}`;
+    if (lastDeckPageKeyRef.current === null) {
+      lastDeckPageKeyRef.current = pageKey;
+      return;
+    }
+    if (lastDeckPageKeyRef.current === pageKey) return;
+    lastDeckPageKeyRef.current = pageKey;
+    const timer = window.setTimeout(() => {
+      setDeckPageAnnouncement(
+        t('fileViewer.speakerNotesSlide', {
+          current: activeDeckSlideIndex + 1,
+          total: deckNavTotal,
+        }),
+      );
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [
+    activeDeckSlideIndex,
+    deckNavTotal,
+    effectiveDeck,
+    manualEditMode,
+    previewStateKey,
+    showDeckNavigation,
+    t,
+  ]);
   const versioningAvailable = isHtmlVersionableFile(file);
   const commentPreviewLayoutClass = [
     'comment-preview-layer',
@@ -17403,7 +17463,11 @@ function HtmlViewer({
                 data-tooltip={t('fileViewer.previousSlide')}
                 data-tooltip-placement="bottom"
                 aria-label={t('fileViewer.previousSlide')}
-                disabled={slideState !== null && slideState.active <= 0}
+                disabled={
+                  slideState === null ||
+                  slideState.count <= 1 ||
+                  slideState.active <= 0
+                }
               >
                 <Icon name="chevron-right" size={14} style={{ transform: 'rotate(180deg)' }} />
               </button>
@@ -17421,7 +17485,8 @@ function HtmlViewer({
                 data-tooltip-placement="bottom"
                 aria-label={t('fileViewer.nextSlide')}
                 disabled={
-                  slideState !== null &&
+                  slideState === null ||
+                  slideState.count <= 1 ||
                   slideState.active >= slideState.count - 1
                 }
               >
@@ -18148,6 +18213,17 @@ function HtmlViewer({
                 }}
               />
             ) : null}
+            {showDeckThumbnailRail && !deckThumbnailsCollapsed && deckThumbnailTruncated ? (
+              <div
+                className="preview-asset-warning"
+                role="status"
+                data-testid="deck-thumbnail-truncation-notice"
+              >
+                <span>
+                  {`Static thumbnails capped at ${deckThumbnailParse?.slides.length ?? 0} of ${deckNavTotal} slides. Showing live thumbnails for all ${deckNavTotal} slides.`}
+                </span>
+              </div>
+            ) : null}
             <div
               className={manualEditMode ? 'manual-edit-canvas' : 'comment-preview-canvas'}
               data-testid={manualEditMode ? undefined : 'comment-preview-canvas'}
@@ -18501,7 +18577,7 @@ function HtmlViewer({
                   >
                     <Icon name="chevron-left" size={14} />
                   </button>
-                  <span className="deck-floating-count" aria-live="polite">
+                  <span className="deck-floating-count">
                     <strong>{activeDeckSlideIndex + 1}</strong>
                     <span>/</span>
                     <span>{deckNavTotal}</span>
@@ -18535,6 +18611,17 @@ function HtmlViewer({
                     <kbd>R</kbd>
                   </button>
                 </div>
+              ) : null}
+              {effectiveDeck && showDeckNavigation && !manualEditMode ? (
+                <span
+                  className="sr-only"
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  data-testid="deck-page-announcement"
+                >
+                  {deckPageAnnouncement}
+                </span>
               ) : null}
               {commentComposer}
               {boardMode && !commentCreateMode && hoveredCommentTarget && (!activeCommentTarget || commentPortalHost) ? (
@@ -19632,10 +19719,16 @@ function VideoViewer({
 }) {
   const t = useT();
   const { workspaceContext } = useProjectCollabContext();
-  const url = appendResourceQuery(
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  useEffect(() => {
+    setLoadFailed(false);
+    setRetryCount(0);
+  }, [projectId, file.name, file.mtime]);
+  const url = `${appendResourceQuery(
     projectFileUrl(projectId, file.name, workspaceContext),
     `v=${Math.round(file.mtime)}`,
-  );
+  )}&r=${retryCount}`;
   return (
     <div className="viewer video-viewer">
       <div className="viewer-toolbar">
@@ -19647,7 +19740,32 @@ function VideoViewer({
         <FileActions projectId={projectId} file={file} />
       </div>
       <div className="viewer-body video-body">
-        <video src={url} controls playsInline preload="metadata" />
+        {loadFailed ? (
+          <div className="audio-card" role="alert" data-testid="video-load-error">
+            <div className="audio-card-name">{`Could not load video "${file.name}".`}</div>
+            <button
+              type="button"
+              className="subtle"
+              onClick={() => {
+                setLoadFailed(false);
+                setRetryCount((n) => n + 1);
+              }}
+            >
+              {t('preview.retry')}
+            </button>
+          </div>
+        ) : (
+          <video
+            key={`${file.name}:${Math.round(file.mtime)}:${retryCount}`}
+            src={url}
+            controls
+            playsInline
+            preload="metadata"
+            onError={() => setLoadFailed(true)}
+            onLoadedMetadata={() => setLoadFailed(false)}
+            onCanPlay={() => setLoadFailed(false)}
+          />
+        )}
       </div>
     </div>
   );
@@ -19662,10 +19780,16 @@ function AudioViewer({
 }) {
   const t = useT();
   const { workspaceContext } = useProjectCollabContext();
-  const url = appendResourceQuery(
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  useEffect(() => {
+    setLoadFailed(false);
+    setRetryCount(0);
+  }, [projectId, file.name, file.mtime]);
+  const url = `${appendResourceQuery(
     projectFileUrl(projectId, file.name, workspaceContext),
     `v=${Math.round(file.mtime)}`,
-  );
+  )}&r=${retryCount}`;
   return (
     <div className="viewer audio-viewer">
       <div className="viewer-toolbar">
@@ -19680,7 +19804,35 @@ function AudioViewer({
         <div className="audio-card">
           <Icon name="mic" size={28} />
           <div className="audio-card-name">{file.name}</div>
-          <audio src={url} controls preload="metadata" />
+          {loadFailed ? (
+            <div
+              role="alert"
+              data-testid="audio-load-error"
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}
+            >
+              <span>{`Could not load audio "${file.name}".`}</span>
+              <button
+                type="button"
+                className="subtle"
+                onClick={() => {
+                  setLoadFailed(false);
+                  setRetryCount((n) => n + 1);
+                }}
+              >
+                {t('preview.retry')}
+              </button>
+            </div>
+          ) : (
+            <audio
+              key={`${file.name}:${Math.round(file.mtime)}:${retryCount}`}
+              src={url}
+              controls
+              preload="metadata"
+              onError={() => setLoadFailed(true)}
+              onLoadedMetadata={() => setLoadFailed(false)}
+              onCanPlay={() => setLoadFailed(false)}
+            />
+          )}
         </div>
       </div>
     </div>
