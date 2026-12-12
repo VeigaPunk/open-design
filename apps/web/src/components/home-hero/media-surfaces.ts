@@ -1,5 +1,5 @@
 import type { InputFieldSpec, ProjectKind } from '@open-design/contracts';
-import type { AudioKind, ProjectMetadata, PromptTemplateSummary } from '../../types';
+import type { ProjectMetadata, PromptTemplateSummary } from '../../types';
 import {
   AUDIO_DURATIONS_SEC,
   AUDIO_MODELS_BY_KIND,
@@ -14,6 +14,15 @@ import {
 } from '../../media/models';
 
 export type HomeComposerMediaSurface = 'image' | 'video' | 'hyperframes' | 'audio';
+
+// Speech and SFX are the only audio kinds with an integrated provider today.
+// `AUDIO_MODELS_BY_KIND.music` exists in the catalogue but no provider adapter
+// is integrated, so offering it (or promising music in chip copy) would be a
+// dead end. Keeping the reachable set explicit also keeps raw persisted inputs
+// from resurrecting the unreachable kind.
+export const HOME_AUDIO_KINDS = ['speech', 'sfx'] as const;
+export type HomeAudioKind = (typeof HOME_AUDIO_KINDS)[number];
+
 export const ELEVENLABS_DEFAULT_VOICE_ID = '21m00Tcm4TlvDq8ikWAM';
 export const ELEVENLABS_DEFAULT_VOICE_LABEL = 'Rachel (default)';
 
@@ -143,7 +152,7 @@ export function normalizeHomeMediaInputs(
     };
   }
 
-  const audioType = validOption(stringValue(raw.audioType), audioKinds(), 'speech') as AudioKind;
+  const audioType = validOption(stringValue(raw.audioType), HOME_AUDIO_KINDS, 'speech');
   const model = validOption(
     stringValue(raw.model),
     homeAudioModels(audioType).map((m) => m.id),
@@ -272,14 +281,19 @@ function fieldsForSurface(
     ];
   }
 
-  const audioType = (stringValue(inputs.audioType) || 'speech') as AudioKind;
+  const rawAudioType = stringValue(inputs.audioType);
+  const audioType = (
+    HOME_AUDIO_KINDS.includes(rawAudioType as HomeAudioKind)
+      ? rawAudioType
+      : 'speech'
+  ) as HomeAudioKind;
   const model = stringValue(inputs.model) || defaultHomeAudioModel(audioType);
   const audioModels = homeAudioModels(audioType);
   const fields: InputFieldSpec[] = [
     audioType === 'sfx'
       ? stringField('prompt', 'Prompt', 'Describe the sound effect')
       : stringField('text', 'Text', 'Text to turn into audio'),
-    selectField('audioType', 'Audio type', audioKinds(), {
+    selectField('audioType', 'Audio type', HOME_AUDIO_KINDS, {
       speech: 'Speech',
       sfx: 'Sound effect',
     }),
@@ -433,15 +447,11 @@ function voiceLabels(voices: Array<{ voiceId: string; name: string }>): Record<s
   return labels;
 }
 
-function audioKinds(): AudioKind[] {
-  return ['speech', 'sfx'];
-}
-
-function audioDurationsForKind(kind: AudioKind): number[] {
+function audioDurationsForKind(kind: HomeAudioKind): number[] {
   return kind === 'sfx' ? SFX_AUDIO_DURATIONS_SEC : AUDIO_DURATIONS_SEC;
 }
 
-function validAudioDuration(kind: AudioKind, raw: unknown): number {
+function validAudioDuration(kind: HomeAudioKind, raw: unknown): number {
   const options = audioDurationsForKind(kind);
   const value = typeof raw === 'number' ? raw : Number(raw);
   if (options.includes(value)) return value;
@@ -451,13 +461,12 @@ function validAudioDuration(kind: AudioKind, raw: unknown): number {
   return 10;
 }
 
-function homeAudioModels(kind: AudioKind) {
-  if (kind === 'music') return [];
+function homeAudioModels(kind: HomeAudioKind) {
   const runnableProviders = new Set(['minimax', 'fishaudio', 'senseaudio', 'elevenlabs', 'openai', 'volcengine', 'aihubmix']);
   return AUDIO_MODELS_BY_KIND[kind].filter((model) => runnableProviders.has(model.provider));
 }
 
-function defaultHomeAudioModel(kind: AudioKind): string {
+function defaultHomeAudioModel(kind: HomeAudioKind): string {
   return homeAudioModels(kind).find((model) => model.default)?.id
     ?? homeAudioModels(kind)[0]?.id
     ?? DEFAULT_AUDIO_MODEL.speech;

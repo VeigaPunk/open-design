@@ -52,6 +52,16 @@ describe('Home creation hierarchy i18n', () => {
     }
   });
 
+  it('does not promise music on the Audio chip in any locale', () => {
+    // Music has no integrated provider; the chip must only promise the
+    // reachable speech/SFX set in every shipped locale.
+    const musicWords = /music|musik|musique|musica|música|音楽|음악|音乐|音樂|музык|музик|موسيقى|موسیقی|เพลง|müzik|muzyk|zene/i;
+    for (const dict of dictionaries) {
+      expect(dict['homeHero.chip.audioDesc']).not.toMatch(musicWords);
+      expect(dict['homeHero.chip.audioNext']).not.toMatch(musicWords);
+    }
+  });
+
   it('uses the requested Simplified and Traditional Chinese hierarchy labels', () => {
     expect(zhCN['homeHero.chip.prototype']).toBe('原型');
     expect(zhCN['homeHero.chip.liveArtifact']).toBe('实时产物');
