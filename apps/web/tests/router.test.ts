@@ -121,4 +121,12 @@ describe('parseRoute / buildPath (issue #1505)', () => {
     expect(roundTrip({ kind: 'collab-demo', projectId: null })).toEqual({ kind: 'collab-demo', projectId: null });
     expect(roundTrip({ kind: 'collab-demo', projectId: 'p-9' })).toEqual({ kind: 'collab-demo', projectId: 'p-9' });
   });
+
+  it('falls back to Home for a malformed percent-encoded /start surface', () => {
+    // parseRoute runs during render, so a URIError here would blank the app
+    // instead of degrading a stale marketing link to Home.
+    expect(parseRoute('/start/%E0')).toEqual({ kind: 'home', view: 'home' });
+    expect(parseRoute('/start/100%')).toEqual({ kind: 'home', view: 'home' });
+    expect(parseRoute('/start/%?template=x')).toEqual({ kind: 'home', view: 'home' });
+  });
 });
