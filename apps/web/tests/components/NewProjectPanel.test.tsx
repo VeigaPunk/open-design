@@ -11,7 +11,7 @@ import {
   NewProjectPanel,
 } from '../../src/components/NewProjectPanel';
 import { openFolderDialog } from '../../src/providers/registry';
-import { requestSurfaceTemplate } from '../../src/surface-catalog';
+import { consumeSurfaceTemplate, requestSurfaceTemplate } from '../../src/surface-catalog';
 import type { DesignSystemSummary, ProjectTemplate, SkillSummary } from '../../src/types';
 
 vi.mock('@open-design/host', async () => {
@@ -1277,5 +1277,30 @@ describe('NewProjectPanel start-from rail', () => {
         screen.getByTestId('newproj-start-wireframe-greybox').getAttribute('aria-checked'),
       ).toBe('true');
     });
+  });
+
+  it('spends the handoff once when the live event hosts it', async () => {
+    // Drain whatever a sibling test left parked so this one starts clean.
+    consumeSurfaceTemplate();
+    renderFidelityPanel();
+
+    // A template parked while the panel is already open arrives through the
+    // event path. Its fidelity already matches the active rail, so claiming it
+    // changes no effect dependency — only an explicit spend can retire it.
+    requestSurfaceTemplate('dashboard-static');
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId('newproj-start-dashboard-static').getAttribute('aria-checked'),
+      ).toBe('true');
+    });
+    cleanup();
+
+    // A later panel must open on Blank, not silently re-apply a deep link the
+    // user already consumed.
+    renderFidelityPanel();
+    expect(
+      screen.getByTestId('newproj-start-dashboard-static').getAttribute('aria-checked'),
+    ).not.toBe('true');
   });
 });

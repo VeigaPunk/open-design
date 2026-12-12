@@ -96,8 +96,19 @@ export function parseRoute(pathname: string, search = ''): Route {
     // Marketing surfaces deep-link here. Unknown surfaces fall through to the
     // plain Home route; App also normalizes the stale `/start/...` pathname
     // away so the browser URL never lies about where the user is.
-    const start = parts[1]
-      ? parseSurfaceStartRequest(decodeURIComponent(parts[1]), effectiveSearch)
+    // A malformed percent-encoded segment (`/start/%E0`) must degrade to Home
+    // like any other unknown surface: parseRoute runs during render, so a throw
+    // here would blank the app instead of falling back.
+    let surfaceSegment: string | null = null;
+    if (parts[1]) {
+      try {
+        surfaceSegment = decodeURIComponent(parts[1]);
+      } catch {
+        surfaceSegment = null;
+      }
+    }
+    const start = surfaceSegment
+      ? parseSurfaceStartRequest(surfaceSegment, effectiveSearch)
       : null;
     return start ? { kind: 'home', view: 'home', start } : { kind: 'home', view: 'home' };
   }
