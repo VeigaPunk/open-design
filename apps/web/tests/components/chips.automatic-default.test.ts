@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultScenarioPluginIdForProjectMetadata } from '@open-design/contracts';
 import type { ProjectMetadata } from '@open-design/contracts';
-import { CREATE_RAIL_ORDER, HOME_HERO_CHIPS } from '../../src/components/home-hero/chips';
+import { CREATE_RAIL_ORDER, findChip, HOME_HERO_CHIPS } from '../../src/components/home-hero/chips';
 
 function railChip(chipId: string) {
   const chip = HOME_HERO_CHIPS.find((entry) => entry.id === chipId);
@@ -54,6 +54,14 @@ describe('create rail chips claim the automatic default', () => {
 // present because they only ever see the first match, so keep an explicit
 // catalog-wide invariant that fails the moment an id is reused.
 describe('HOME_HERO_CHIPS catalog', () => {
+  it('keeps the Audio chip copy inside the reachable speech/SFX set', () => {
+    const audio = findChip('audio');
+    expect(audio).toBeDefined();
+    expect(audio?.description).toBe('Voiceovers & SFX');
+    expect(audio?.description).not.toMatch(/music/i);
+    expect(audio?.hint ?? '').not.toMatch(/music/i);
+  });
+
   it('has a unique id for every chip', () => {
     const ids = HOME_HERO_CHIPS.map((chip) => chip.id);
     const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];

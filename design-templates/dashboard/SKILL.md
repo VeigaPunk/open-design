@@ -55,12 +55,26 @@ Produce a single-screen admin / analytics dashboard.
 5. **Charts**: inline SVG only, no JS libraries. A line chart is ~10 lines of
    `<polyline>` with a subtle area fill. A bar chart is N `<rect>`s with
    DS-accent fill. Label axes lightly (muted text, smaller scale).
-6. **Self-check**:
+6. **Live data (optional)**: if the brief asks for a CSV file, JSON file,
+   endpoint, or polling, read `references/data-sources.md` before writing the
+   fetch code. Implement the four states (loading / empty / error / stale),
+   announce status changes with `role="status"`, give the error state a retry
+   action, and visibly label any sample data. Never put an API key in the page.
+7. **Self-check**:
    - Every color comes from DESIGN.md tokens.
    - Accent used at most twice (sidebar active + one chart highlight).
    - Sidebar + top bar are sticky; main scrolls independently.
    - Density matches the DS mood — airy DSes get more padding, dense DSes
      (trading, crypto) tighten rows.
+   - Live dashboards cover loading, empty, error + retry, and stale states;
+     sample data is visibly marked and never presented as live.
+
+## References
+
+- `references/data-sources.md` — dependency-free `fetch()` patterns for CSV and
+  JSON sources: minimal CSV parsing, shape validation, non-overlapping polling,
+  visibility pausing, backoff, the four-state UI with retry, and client-side
+  secret hygiene. Read it before adding live data to a dashboard.
 
 ## Output contract
 

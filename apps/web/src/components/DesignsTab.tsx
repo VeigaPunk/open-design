@@ -36,6 +36,14 @@ import {
 } from "./design-system-project";
 import { LiveArtifactBadges } from "./LiveArtifactBadges";
 import { Toast } from "./Toast";
+import {
+	consumeSurfaceCollection,
+	isHtmlAnythingUpstream,
+	matchesSurfaceCollectionUpstream,
+	SURFACE_COLLECTIONS,
+	SURFACE_COLLECTION_EVENT,
+	type SurfaceCollectionId,
+} from "../surface-catalog";
 import { ProjectDeleteConfirmDialog } from "./project-actions/ProjectDeleteConfirmDialog";
 import { useProjectDeleteFlow } from "./project-actions/useProjectDeleteFlow";
 import { useBatchProjectShareCount } from "./project-actions/useBatchProjectShareCount";
@@ -157,12 +165,28 @@ export function DesignsTab({
 	}, [analytics.track]);
 	const [filter, setFilter] = useState("");
 	const [sub, setSub] = useState<SubTab>("recent");
+	const [collectionFilter, setCollectionFilter] = useState<"all" | SurfaceCollectionId>("all");
 	const [liveArtifactsByProject, setLiveArtifactsByProject] = useState<
 		Record<string, LiveArtifactSummary[]>
 	>({});
 	const [coverByProject, setCoverByProject] = useState<
 		Record<string, ProjectCoverOverride | null>
 	>({});
+	// `/start/html-anything` parks a one-shot collection before this view
+	// mounts; claim it on mount and live event so the deep link lands on the
+	// collection even when the projects grid was already open.
+	useEffect(() => {
+		function applyCollection(collectionId: SurfaceCollectionId | null) {
+			if (collectionId) setCollectionFilter(collectionId);
+		}
+		applyCollection(consumeSurfaceCollection());
+		const onCollection = (event: Event) => {
+			const detail = (event as CustomEvent<{ collectionId?: unknown }>).detail;
+			applyCollection(detail?.collectionId === "html-anything" ? "html-anything" : null);
+		};
+		window.addEventListener(SURFACE_COLLECTION_EVENT, onCollection);
+		return () => window.removeEventListener(SURFACE_COLLECTION_EVENT, onCollection);
+	}, []);
 	const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
 	const [selectMode, setSelectMode] = useState(false);
 	const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -414,12 +438,31 @@ export function DesignsTab({
 		};
 	}, [hasProjectsRefresh, isActive]);
 
+	const skillById = useMemo(
+		() => new Map(skills.map((skill) => [skill.id, skill])),
+		[skills],
+	);
+	const htmlAnythingProjectCount = useMemo(
+		() =>
+			projects.filter((project) =>
+				isHtmlAnythingUpstream(skillById.get(project.skillId ?? "")?.upstream),
+			).length,
+		[projects, skillById],
+	);
+
 	const filtered = useMemo(() => {
 		const q = filter.trim().toLowerCase();
+		const matchesCollection = (project: Project) =>
+			collectionFilter === "all"
+			|| matchesSurfaceCollectionUpstream(
+				skillById.get(project.skillId ?? "")?.upstream,
+				collectionFilter,
+			);
 		let list: DesignListItem[] = projects
 			.filter(
 				(project) =>
-					!shouldHideProjectCard(
+					matchesCollection(project)
+					&& !shouldHideProjectCard(
 						project,
 						liveArtifactsByProject[project.id] ?? [],
 					),
@@ -431,7 +474,7 @@ export function DesignsTab({
 				createdAt: project.createdAt,
 			}));
 
-		const liveItems = projects.flatMap((project) =>
+		const liveItems = projects.filter(matchesCollection).flatMap((project) =>
 			(liveArtifactsByProject[project.id] ?? []).map((liveArtifact) => ({
 				type: "live-artifact" as const,
 				project,
@@ -459,7 +502,7 @@ export function DesignsTab({
 				item.liveArtifact.title.toLowerCase().includes(q)
 			);
 		});
-	}, [projects, liveArtifactsByProject, filter, sub]);
+	}, [projects, liveArtifactsByProject, filter, sub, collectionFilter, skillById]);
 
 	const filteredProjects = useMemo(
 		() =>
@@ -637,6 +680,30 @@ export function DesignsTab({
 							{t("designs.subYours")}
 						</button>
 					</div>
+					{collectionFilter !== "all" || htmlAnythingProjectCount > 0 ? (
+						<div
+							className="subtab-pill"
+							role="group"
+							aria-label="Collections"
+						>
+							<button
+								aria-pressed={collectionFilter === "all"}
+								className={collectionFilter === "all" ? "active" : ""}
+								onClick={() => setCollectionFilter("all")}
+							>
+								{t("examples.modeAll")}
+							</button>
+							<button
+								aria-pressed={collectionFilter === "html-anything"}
+								className={collectionFilter === "html-anything" ? "active" : ""}
+								data-testid="designs-collection-html-anything"
+								onClick={() => setCollectionFilter("html-anything")}
+							>
+								{SURFACE_COLLECTIONS['html-anything'].label}
+								<span className="filter-pill-count">{htmlAnythingProjectCount}</span>
+							</button>
+						</div>
+					) : null}
 				</div>
 				<div className="toolbar-right">
 					{onNewProject && projects.length > 0 ? (
@@ -820,6 +887,7 @@ export function DesignsTab({
 					{filtered.map((item) => {
 						const p = item.project;
 						const skill = skillName(p.skillId);
+						const projectSkill = p.skillId ? skillById.get(p.skillId) ?? null : null;
 						const ds = dsName(resolveProjectDesignSystemId(p));
 						if (item.type === "live-artifact") {
 							const artifact = item.liveArtifact;
@@ -1080,7 +1148,7 @@ export function DesignsTab({
 										{designSystemProject ? (
 											<DesignSystemProjectTag />
 										) : (
-											<ProjectTag category={projectCategory(p)} />
+											<ProjectTag category={projectCategory(p, projectSkill)} />
 										)}
 									</div>
 									<div className="design-card-name" title={p.name}>
@@ -1500,9 +1568,18 @@ function ProjectBrandCover({
 	);
 }
 
-type ProjectCategory = "prototype" | "live-artifact" | "web-clone" | "slide" | "media" | "brand";
+type ProjectCategory =
+	| "prototype"
+	| "live-artifact"
+	| "web-clone"
+	| "slide"
+	| "media"
+	| "brand"
+	| "html-anything"
+	| "hyperframes"
+	| "html-video";
 
-function projectCategory(project: Project): ProjectCategory {
+function projectCategory(project: Project, skill: SkillSummary | null): ProjectCategory {
 	const meta = project.metadata;
 	if (meta?.intent === "live-artifact" || project.skillId === "live-artifact") {
 		return "live-artifact";
@@ -1511,11 +1588,24 @@ function projectCategory(project: Project): ProjectCategory {
 	// home-hero/chips.ts's 'web-clone' chip); only `intent: 'web-clone'`
 	// marks the scenario, so it must be checked before the prototype fallback.
 	if (meta?.intent === "web-clone") return "web-clone";
+	// HTML composition → MP4 is its own product path (`videoModel:
+	// hyperframes-html`, or the HyperFrames intent), not generic media.
+	if (
+		meta?.kind === "video"
+		&& (meta.intent === "hyperframes" || meta.videoModel === "hyperframes-html")
+	) {
+		return meta.intent === "hyperframes" ? "hyperframes" : "html-video";
+	}
 	if (meta?.kind === "deck") return "slide";
 	if (meta?.kind === "brand") return "brand";
 	if (meta?.kind === "image" || meta?.kind === "video" || meta?.kind === "audio") {
 		return "media";
 	}
+	// HTML Anything is a discovery collection over real `od.upstream`
+	// metadata, never a ProjectKind. Decks/media keep their artifact label
+	// above; generic documents/prototypes from that collection get the
+	// collection label so the grid reads honestly without inventing a kind.
+	if (isHtmlAnythingUpstream(skill?.upstream)) return "html-anything";
 	return "prototype";
 }
 
@@ -1532,7 +1622,13 @@ function ProjectTag({ category }: { category: ProjectCategory }) {
 						? "Brand"
 					: category === "media"
 						? t("designs.tagMedia")
-						: t("designs.tagPrototype");
+						: category === "html-anything"
+							? "HTML Anything"
+							: category === "hyperframes"
+								? "HyperFrames"
+								: category === "html-video"
+									? "HTML video"
+									: t("designs.tagPrototype");
 	return (
 		<span className={`design-card-tag tag-${category}`}>{label}</span>
 	);
