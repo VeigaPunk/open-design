@@ -5710,6 +5710,11 @@ function AppInner() {
       }
       return;
     }
+    // A `?template=` refinement can only be resolved against the design-template
+    // catalogue, and on a cold deep link that catalogue is still loading. Applying
+    // now would silently drop the template AND replace the URL, leaving nothing to
+    // retry; hold the one-shot until the registry has answered.
+    if (surfaceStartIntent.templateId && skillsLoading) return;
     const key = JSON.stringify(surfaceStartIntent);
     if (appliedSurfaceStartRef.current === key) return;
     appliedSurfaceStartRef.current = key;
@@ -5738,7 +5743,7 @@ function AppInner() {
       return;
     }
     navigate({ kind: 'home', view: action.view }, { replace: true });
-  }, [enabledSkills, locale, route.kind, surfaceStartIntent]);
+  }, [enabledSkills, locale, route.kind, skillsLoading, surfaceStartIntent]);
 
   const handleCloseSettings = () => {
     // Closing Settings is still the canonical "I'm done" gesture now that

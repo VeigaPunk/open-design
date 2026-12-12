@@ -591,10 +591,10 @@ export function NewProjectPanel({
   // when this panel mounts (or while it is open). A wireframe seed also flips
   // the fidelity rail to wireframe so the card is actually visible.
   useEffect(() => {
-    function applyTemplate(templateId: string | null) {
-      if (!templateId) return;
+    function applyTemplate(templateId: string | null): boolean {
+      if (!templateId) return false;
       const template = designTemplates.find((item) => item.id === templateId);
-      if (!template) return;
+      if (!template) return false;
       if (tab === 'prototype' && template.mode === 'prototype' && !isLiveArtifactStartTemplate(template)) {
         const targetFidelity = template.fidelity === 'wireframe' ? 'wireframe' : 'high-fidelity';
         setFidelity(targetFidelity);
@@ -603,12 +603,15 @@ export function NewProjectPanel({
             .some((item) => item.id === templateId)
         ) {
           setStartTemplateId(templateId);
+          return true;
         }
-        return;
+        return false;
       }
       if (startTemplates.some((item) => item.id === templateId)) {
         setStartTemplateId(templateId);
+        return true;
       }
+      return false;
     }
     // The design-template catalogue can still be loading when the panel
     // mounts, and the template may belong to another tab. Peek first and only
@@ -632,7 +635,12 @@ export function NewProjectPanel({
     }
     const onSurfaceTemplate = (event: Event) => {
       const detail = (event as CustomEvent<{ templateId?: unknown }>).detail;
-      applyTemplate(typeof detail?.templateId === 'string' ? detail.templateId : null);
+      // Spend the one-shot once this tab actually hosted the card, so a later
+      // tab round-trip cannot re-apply the deep link over the user's own pick.
+      // A template this tab cannot host stays parked for the tab that can.
+      if (applyTemplate(typeof detail?.templateId === 'string' ? detail.templateId : null)) {
+        consumeSurfaceTemplate();
+      }
     };
     window.addEventListener(SURFACE_TEMPLATE_EVENT, onSurfaceTemplate);
     return () => window.removeEventListener(SURFACE_TEMPLATE_EVENT, onSurfaceTemplate);
