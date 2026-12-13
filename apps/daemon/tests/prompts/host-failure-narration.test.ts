@@ -240,6 +240,28 @@ const REGISTRY: readonly Entry[] = [
       + 'line names no host component and pastes no error text.',
   },
 
+  // ---- The generated page's own state and a11y contract. ----
+  // These lines pair a failure word with "announce" because they specify how the
+  // DELIVERABLE behaves, not what the model tells the user about our host.
+  {
+    file: 'design-templates/dashboard/SKILL.md',
+    match: 'announce status changes with',
+    chars: [74],
+    verdict: 'unrelated',
+    why: 'Tells the generated dashboard to expose its own loading, empty, error '
+      + 'and stale states through role="status". The failure and the announcement '
+      + 'are page behavior the user asked for, not host state or diagnostic text.',
+  },
+  {
+    file: 'design-templates/dashboard/references/data-sources.md',
+    match: 're-announce the whole dashboard on every poll',
+    chars: [75],
+    verdict: 'unrelated',
+    why: 'Explains why aria-live belongs on the status region rather than chart '
+      + 'panels, and why stale numbers stay visible. Screen-reader behavior of '
+      + 'the deliverable; nothing here names host infrastructure.',
+  },
+
   // ---- Rules that already say the right thing. ----
   {
     file: 'apps/daemon/src/prompts/system.ts',
