@@ -36,7 +36,7 @@ import {
 } from './sandbox-mode.js';
 import { isOrchestratorScratchWorkspace } from './workspace-contract.js';
 
-const FORBIDDEN_SEGMENT = /^$|^\.\.?$/;
+const FORBIDDEN_SEGMENT = /^\.\.$/;
 const RESERVED_PROJECT_FILE_SEGMENTS = new Set(['.file-versions', '.live-artifacts']);
 const DESIGN_HANDOFF_FILENAME = 'DESIGN-HANDOFF.md';
 const DESIGN_MANIFEST_FILENAME = 'DESIGN-MANIFEST.json';
@@ -1531,7 +1531,10 @@ export function validateProjectPath(raw) {
   if (raw.includes('\0') || /^[A-Za-z]:/.test(normalized) || normalized.startsWith('/')) {
     throw new Error('invalid file name');
   }
-  const parts = normalized.split('/').filter(Boolean);
+  // '.' segments are a no-op in every path join the project performs, so
+  // `./assets/hero.png` normalizes to `assets/hero.png` instead of being
+  // refused; '..' stays forbidden because it can climb out of the project.
+  const parts = normalized.split('/').filter((part) => part !== '' && part !== '.');
   if (parts.length === 0 || parts.some((p) => FORBIDDEN_SEGMENT.test(p))) {
     throw new Error('invalid file name');
   }
