@@ -1965,6 +1965,10 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
         throw err;
       }
     }
+    if (typeof meta.projectId === 'string' && meta.projectId && !runProject) {
+      // A run for an unknown project writes into a directory no row references.
+      return sendApiError(res, 404, 'PROJECT_NOT_FOUND', 'project not found');
+    }
     if (typeof meta.agentId !== 'string' || !meta.agentId) {
       try {
         const appCfg = await readAppConfig(RUNTIME_DATA_DIR);
