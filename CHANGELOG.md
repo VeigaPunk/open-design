@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [Added] Surfaces are addressable through `/start/<surface>` deep links backed by a read-only surface catalogue, so entry points and discovery surfaces stay in sync.
 - [Fixed] Media generation treats `output` as a project-relative path and refuses any target that would leave the project, follow a symlink out of it, or overwrite a directory, before the provider is called.
 - [Fixed] Vela video generation asks for generated audio on models that require it, so magi-2 submissions are no longer rejected as invalid requests, and a request refused for lack of credits now reports that as a billing problem with an add-credit path instead of an unclassified bad request.
+- [Added] Codex app-server runs can select a Codex permission profile through `OD_CODEX_PERMISSION_PROFILE` — in Settings → Execution → Local CLI → Codex → Advanced, through `od config`, or in the daemon environment — so a run can be confined by a profile that denies reads instead of the legacy write-only sandbox; a Codex older than 0.131.0 refuses the run rather than silently falling back to a boundary nobody selected.
+- [Fixed] A Codex app-server run now ends when Codex rejects the thread open, the turn start, or the resume retry after an archived thread is unarchived, instead of staying in `running` with no turn left to complete it.
+- [Fixed] Deck preview zoom now scales the slide canvas itself and survives entering manual edit and the rail thumbnails, instead of snapping back to 100% while the toolbar still reports the zoom.
+- [Fixed] Starting a run with a `projectId` that has no project row now answers `404 PROJECT_NOT_FOUND` before a working directory is created or an agent is spawned, instead of leaving an invisible project directory behind.
+- [Fixed] `custom-image` providers pointed at Alibaba Cloud Model Studio now send reference-image requests to `/images/generations`, so image-to-image generation no longer fails on the body-less 404 from the unpublished `/images/edits` route, and an empty error body now names the missing route.
 
 ## [0.9.0] - 2026-05-29
 
