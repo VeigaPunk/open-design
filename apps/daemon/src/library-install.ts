@@ -8,7 +8,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isBlocked } from './linked-dirs.js';
 import { listSkills, findSkillById } from './skills.js';
-import { listDesignSystems } from './design-systems/index.js';
 
 /** @typedef {{ source: 'github', url: string } | { source: 'local', path: string }} InstallTarget */
 
@@ -181,39 +180,37 @@ async function installFromLocal(localPath, userDir, manifest) {
 }
 
 /**
- * @param {string} id - skill or DS id to uninstall
- * @param {string} userDir - user-installed directory
- * @param {string} builtInDir - built-in directory
- * @param {'skill' | 'design-system'} kind
+ * Uninstalls a user skill. Design systems are not uninstalled here: user
+ * design systems are deleted as `user:<dir>` through the guarded handler in
+ * routes/design-systems.ts.
+ *
+ * @param {string} id - skill id to uninstall
+ * @param {string} userDir - user-installed skills directory
+ * @param {string} builtInDir - built-in skills directory
+ * @param {'skill'} _kind - kept for the existing call site
  * @returns {Promise<{ok: true} | {ok: false, error: string, status?: number}>}
  */
-export async function uninstallById(id, userDir, builtInDir, kind) {
-  const listFn = kind === 'skill' ? listSkills : listDesignSystems;
-
-  // Skills: the user directory comes first in the catalog's root order, so
-  // a user copy whose id equals a built-in's shadows the built-in, and
-  // removing that copy is how the built-in comes back. Only a skill id with
-  // no user copy falls through to the built-in guard. Design systems do not
-  // shadow (user entries are catalogued as `user:<dir>`), so a plain id that
-  // names a built-in always hits the guard.
-  const installed = await listFn(userDir);
+export async function uninstallById(id, userDir, builtInDir, _kind) {
+  // The user directory comes first in the catalog's root order, so a user
+  // copy whose id equals a built-in's shadows the built-in, and removing
+  // that copy is how the built-in comes back. Only an id with no user copy
+  // falls through to the built-in guard.
+  const installed = await listSkills(userDir);
   const item = installed.find((s) => s.id === id);
-  if (!item || kind !== 'skill') {
-    const builtIn = await listFn(builtInDir);
+  if (!item) {
+    const builtIn = await listSkills(builtInDir);
     if (builtIn.some((s) => s.id === id)) {
       return { ok: false, error: 'Cannot uninstall built-in items', status: 403 };
     }
-  }
-  if (!item) {
     return { ok: false, error: 'Not found in user-installed items', status: 404 };
   }
 
   // A derived example row (`<parent>:<example>`, one per `examples/*.html`)
   // carries its parent's `dir`; removing that directory would delete the
   // whole parent skill. Examples are not installed items, so refuse.
-  const parent = kind === 'skill'
-    ? installed.find((s) => s !== item && s.dir === item.dir && id.startsWith(`${s.id}:`))
-    : undefined;
+  const parent = installed.find(
+    (s) => s !== item && s.dir === item.dir && id.startsWith(`${s.id}:`),
+  );
   if (parent) {
     return {
       ok: false,
@@ -222,7 +219,6 @@ export async function uninstallById(id, userDir, builtInDir, kind) {
     };
   }
 
-  // item.dir points to the filesystem directory
   const target = item.dir;
   try {
     const stat = fs.lstatSync(target);
