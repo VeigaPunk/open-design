@@ -212,6 +212,11 @@ const AUDIO_KINDS = new Set(['music', 'speech', 'sfx']);
 // Enough hops for any hand-written layout, few enough to reject a symlink
 // cycle with a clear message instead of looping.
 const MEDIA_OUTPUT_MAX_SYMLINK_HOPS = 40;
+// Test seam: lets a suite create a symlink in the window between the target
+// check and the write, which the exclusive create must then refuse.
+export const mediaOutputWriteTestHooks = {
+  beforeWrite: null as null | ((target: string) => Promise<void> | void),
+};
 
 // Stubs ship a 1×1 PNG / ~24-byte mp4 / silent WAV / single-frame mp3 so
 // the dispatch path is exercisable before real provider integrations
@@ -534,15 +539,16 @@ export async function generateMedia(args: {
   const safeOut = output
     ? resolveMediaOutputPath(output)
     : sanitizeName(autoOutputName(surface, model, resolvedAudioKind));
-  // The write boundary is resolved BEFORE anything is created: a directory
-  // target or a symlink out of the project can only ever fail, so it must not
-  // cost a billed request. Nothing is mkdir'd here — a failed generation must
-  // leave no empty `assets/` or `assets/deep/` behind, and mkdir() follows
-  // symlinks, so creating the parent of `assets/deep/hero.png` while `assets`
-  // is a link out of the project would materialize `deep` OUTSIDE the project
-  // before the symlink-aware resolve could refuse it. resolveProjectWritePath
-  // only realpath()s — it creates nothing — and it is the same helper the final
-  // write uses, so the pre-flight cannot disagree with it.
+  // The write boundary and the effective target are resolved BEFORE anything
+  // is created: a directory target or a symlink out of the project can only
+  // ever fail, so it must not cost a billed request. Nothing is mkdir'd here —
+  // a failed generation must leave no empty `assets/` or `assets/deep/` behind,
+  // and mkdir() follows symlinks, so creating the parent of
+  // `assets/deep/hero.png` while `assets` is a link out of the project would
+  // materialize `deep` OUTSIDE the project before the symlink-aware resolve
+  // could refuse it. resolveProjectWritePath only realpath()s — it creates
+  // nothing — and it is the same helper the final write uses, so the
+  // pre-flight cannot disagree with it.
   const preflightTarget = await resolveProjectWritePath(projectsRoot, projectId, safeOut);
   await resolveMediaOutputWriteTarget(projectsRoot, projectId, preflightTarget, safeOut);
 
@@ -918,9 +924,15 @@ export async function generateMedia(args: {
   // created only now, once the bytes exist, so a failed provider call leaves no
   // empty directory behind.
   const checkedTarget = await resolveProjectWritePath(projectsRoot, projectId, finalOut);
-  const finalTarget = await resolveMediaOutputWriteTarget(projectsRoot, projectId, checkedTarget, finalOut);
+  const { target: finalTarget, existed: finalTargetExisted } =
+    await resolveMediaOutputWriteTarget(projectsRoot, projectId, checkedTarget, finalOut);
   await mkdir(path.dirname(finalTarget), { recursive: true });
-  await writeFile(finalTarget, bytes);
+  await mediaOutputWriteTestHooks.beforeWrite?.(finalTarget);
+  // A target that did not exist at check time is created exclusively: a
+  // symlink or file appearing in between makes the write fail (EEXIST) rather
+  // than being followed. An existing regular file keeps overwrite semantics.
+  if (finalTargetExisted) await writeFile(finalTarget, bytes);
+  else await writeFile(finalTarget, bytes, { flag: 'wx' });
   const st = await stat(finalTarget);
   if (args.onBytesWritten) {
     try {
@@ -1005,13 +1017,17 @@ function resolveMediaOutputPath(raw: unknown): string {
  * the provider was called and billed, or, when the extension swap renames the
  * output, after silently landing the bytes at some other path — so it is
  * refused before either.
+ *
+ * Returns the path to write and whether a regular file already existed there,
+ * letting the caller create a missing target exclusively instead of writing
+ * through a symlink swapped in after this check.
  */
 async function resolveMediaOutputWriteTarget(
   projectsRoot: string,
   projectId: string,
   absPath: string,
   relPath: string,
-): Promise<string> {
+): Promise<{ target: string; existed: boolean }> {
   const projectDir = path.join(projectsRoot, projectId);
   const projectReal = await realpath(projectDir).catch(() => projectDir);
   let target = absPath;
@@ -1021,7 +1037,7 @@ async function resolveMediaOutputWriteTarget(
       info = await lstat(target);
     } catch (err) {
       if (!err || (err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-      return target;
+      return { target, existed: false };
     }
     if (info.isSymbolicLink()) {
       if (hop >= MEDIA_OUTPUT_MAX_SYMLINK_HOPS) {
@@ -1048,7 +1064,7 @@ async function resolveMediaOutputWriteTarget(
     if (info.isDirectory()) {
       throw new Error(`media output "${relPath}" is an existing directory; pass a file path`);
     }
-    return target;
+    return { target, existed: true };
   }
 }
 
