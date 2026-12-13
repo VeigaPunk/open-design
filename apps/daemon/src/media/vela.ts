@@ -73,13 +73,17 @@ const VELA_VIDEO_RATIOS = new Set(['16:9', '9:16', '1:1']);
  * Vela video models whose output carries generated audio even when the account
  * catalogue does not publish an `audio` capability envelope for them.
  *
- * `vela video gen` always serialises `generate_audio`: CLI 0.1.8 sends
- * `false` when `--generate-audio` is absent (no `omitempty` on the field) and
- * 0.1.13 omits it. Magi-2 rejects an explicit `false` with
- * `invalid_request`, so omitting the flag made every magi-2 submission fail
- * before a task existed. Asking for audio is also what the model does on its
- * own, so the flag states the truth instead of leaning on a server default the
- * CLI cannot express.
+ * `vela video gen` serialises `generate_audio` on every submission, so the flag
+ * decides what the service is told. CLI 0.1.8 sent `false` when
+ * `--generate-audio` was absent (no `omitempty` on the field) and magi-2
+ * rejected that with `invalid_request` before a task existed. The pinned CLI is
+ * 0.1.15, which carries `generate_audio,omitempty` and omits the field instead
+ * of sending `false`; whether the service accepts the omission is unverified
+ * here. The matching upstream report is #9797 — a runner that omitted
+ * `generate_audio` and got bare 400s — while #9784 is a balance-check issue and
+ * unrelated. Asking for audio is also what the model does on its own, so the
+ * flag states the truth instead of leaning on a server default the CLI cannot
+ * express.
  */
 const VELA_AUDIO_VIDEO_MODELS: Record<string, true> = { 'magi-2': true };
 
@@ -585,13 +589,9 @@ const VELA_SAFETY_SUBJECTS: readonly string[] = [
  */
 export class VelaMediaError extends Error {
   readonly code: string;
-  /**
-   * Upstream HTTP status when the CLI named one. The media task record copies
-   * `err.status` into its snapshot, and that record defaults a missing status
-   * to 400 — so a billing refusal that stays statusless reads to every
-   * consumer as "the request was invalid".
-   */
-  readonly status: number | undefined;
+  readonly status?: number;
+  readonly billingReason?: string;
+  readonly rechargeUrl?: string;
   readonly subject: VelaSafetySubject | undefined;
   readonly retryable: boolean | undefined;
 
@@ -599,7 +599,9 @@ export class VelaMediaError extends Error {
     message: string,
     detail: {
       code: string;
-      status?: number | undefined;
+      status?: number;
+      billingReason?: string;
+      rechargeUrl?: string;
       subject?: VelaSafetySubject | undefined;
       retryable?: boolean | undefined;
     },
@@ -607,7 +609,9 @@ export class VelaMediaError extends Error {
     super(message);
     this.name = 'VelaMediaError';
     this.code = detail.code;
-    this.status = detail.status;
+    if (detail.status !== undefined) this.status = detail.status;
+    if (detail.billingReason) this.billingReason = detail.billingReason;
+    if (detail.rechargeUrl) this.rechargeUrl = detail.rechargeUrl;
     this.subject = detail.subject;
     this.retryable = detail.retryable;
   }
@@ -658,6 +662,9 @@ export function velaMediaErrorFromFailure(
     typeof parsed.error.retryable === 'boolean' ? parsed.error.retryable : undefined;
   return new VelaMediaError(message ?? `Vela ${label} failed with ${code}`, {
     code,
+    ...(typeof parsed.error.statusCode === 'number' ? { status: parsed.error.statusCode } : {}),
+    ...(typeof parsed.error.billingReason === 'string' ? { billingReason: parsed.error.billingReason } : {}),
+    ...(typeof parsed.error.rechargeUrl === 'string' ? { rechargeUrl: parsed.error.rechargeUrl } : {}),
     subject: safetySubject(parsed.error.subject),
     retryable,
   });
@@ -801,7 +808,9 @@ export async function renderVelaVideo(
         timeoutMs: VELA_VIDEO_SUBMIT_TIMEOUT_MS,
       });
     } catch (error) {
-      throw velaCliVerdictFromStderr(error, 'video gen') ?? error;
+      throw velaMediaErrorFromFailure(error, 'video gen')
+        ?? velaCliVerdictFromStderr(error, 'video gen')
+        ?? error;
     }
     const submitted = parseJsonObject(submitStdout, 'video gen');
     const taskId = nonEmptyString(submitted.task_id);
