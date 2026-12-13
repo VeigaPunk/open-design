@@ -19,6 +19,10 @@ export type MockOpenAiServerOptions = {
   reply?: string;
 };
 
+/** A valid 1x1 PNG, so a media write the daemon accepts is a real image file. */
+export const MOCK_IMAGE_PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==';
+
 export async function createMockOpenAiServer(options: MockOpenAiServerOptions): Promise<MockOpenAiServer> {
   const requests: MockOpenAiRequest[] = [];
   const reply = options.reply ?? 'ok';
@@ -38,6 +42,13 @@ export async function createMockOpenAiServer(options: MockOpenAiServerOptions): 
       return sendJson(res, 200, {
         data: [{ id: options.model, object: 'model' }],
         object: 'list',
+      });
+    }
+
+    if (req.method === 'POST' && path === '/v1/images/generations') {
+      return sendJson(res, 200, {
+        created: Math.floor(Date.now() / 1000),
+        data: [{ b64_json: MOCK_IMAGE_PNG_BASE64 }],
       });
     }
 
