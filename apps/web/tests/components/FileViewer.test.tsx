@@ -15779,3 +15779,61 @@ describe('LiveArtifactRefreshHistoryPanel', () => {
     expect(css).not.toContain('.comment-side-slide {');
   });
 });
+
+describe('FileViewer deck announcements', () => {
+  it('debounces polite deck page announcements to the settled slide', async () => {
+    const slides = Array.from(
+      { length: 10 },
+      (_, index) => `<section class="slide">Slide ${index + 1}</section>`,
+    ).join('');
+    const file = baseFile({
+      name: 'announced-deck.html',
+      path: 'announced-deck.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml={`<html><body><div class="deck">${slides}</div></body></html>`}
+      />,
+    );
+
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    const announcement = screen.getByTestId('deck-page-announcement');
+    expect(announcement.getAttribute('aria-live')).toBe('polite');
+    expect(announcement.getAttribute('aria-atomic')).toBe('true');
+    expect(announcement.textContent).toBe('');
+    expect(container.querySelector('.deck-floating-count')?.getAttribute('aria-live')).toBeNull();
+
+    const postSlideState = (active: number) => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: { type: 'od:slide-state', active, count: 10 },
+      }));
+    };
+
+    await act(async () => {
+      postSlideState(0);
+      await new Promise((resolve) => window.setTimeout(resolve, 40));
+      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
+      postSlideState(1);
+      await new Promise((resolve) => window.setTimeout(resolve, 40));
+      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
+      postSlideState(2);
+      await new Promise((resolve) => window.setTimeout(resolve, 40));
+      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
+      postSlideState(3);
+      await new Promise((resolve) => window.setTimeout(resolve, 40));
+      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
+    });
+
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 300));
+    });
+    expect(screen.getByTestId('deck-page-announcement').textContent).toBe('Slide 4 / 10');
+  });
+});

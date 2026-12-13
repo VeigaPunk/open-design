@@ -25,7 +25,7 @@ import { ShareMoreMenu } from './share/ShareMoreMenu';
 import shareEntryStyles from './share/ShareEntry.module.css';
 import { AnchoredMenuShell } from './chat/AnchoredMenuShell';
 import { createPortal, flushSync } from 'react-dom';
-import { Button, Input, Select } from '@open-design/components';
+import { Button, Input, Select, VisuallyHidden } from '@open-design/components';
 import {
   getLatestHostPreviewNavigationFailure,
   subscribeHostPreviewNavigationFailure,
@@ -9962,6 +9962,11 @@ function HtmlViewer({
   // presentation (fullscreen stage + presenter popup) starts.
   const [presentEscHint, setPresentEscHint] = useState(false);
   const [deckThumbnailsCollapsed, setDeckThumbnailsCollapsed] = useState(false);
+  // Deck page changes are announced through a debounced live region below, so
+  // holding an arrow key does not flood a screen reader with every stop.
+  const [deckPageAnnouncement, setDeckPageAnnouncement] = useState('');
+  const lastDeckPageKeyRef = useRef<string | null>(null);
+  const deckPageScopeKeyRef = useRef(previewStateKey);
   const [speakerNotesEditMode, setSpeakerNotesEditMode] = useState(false);
   const [speakerNotesDraft, setSpeakerNotesDraft] = useState('');
   const [_speakerNotesSaving, setSpeakerNotesSaving] = useState(false);
@@ -16833,6 +16838,45 @@ function HtmlViewer({
   const showDeckThumbnailRail = effectiveDeck && source !== null && deckSlideTotal > 0 && !manualEditMode;
   const showDeckFloatingNav = effectiveDeck && deckSlideTotal > 0 && !manualEditMode && !inTabPresent;
   const deckNavTotal = Math.max(deckSlideTotal, activeDeckSlideIndex + 1, 1);
+  // Announce the settled deck page only. Rapid navigation (held arrow key,
+  // presenter remote) resets the timer, so intermediate stops stay silent.
+  useEffect(() => {
+    const scopeChanged = deckPageScopeKeyRef.current !== previewStateKey;
+    if (scopeChanged) {
+      deckPageScopeKeyRef.current = previewStateKey;
+      lastDeckPageKeyRef.current = null;
+      setDeckPageAnnouncement('');
+    }
+    if (!effectiveDeck || !showDeckNavigation || manualEditMode) {
+      lastDeckPageKeyRef.current = null;
+      setDeckPageAnnouncement('');
+      return;
+    }
+    const pageKey = `${activeDeckSlideIndex + 1}/${deckNavTotal}`;
+    if (lastDeckPageKeyRef.current === null) {
+      lastDeckPageKeyRef.current = pageKey;
+      return;
+    }
+    if (lastDeckPageKeyRef.current === pageKey) return;
+    lastDeckPageKeyRef.current = pageKey;
+    const timer = window.setTimeout(() => {
+      setDeckPageAnnouncement(
+        t('fileViewer.speakerNotesSlide', {
+          current: activeDeckSlideIndex + 1,
+          total: deckNavTotal,
+        }),
+      );
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [
+    activeDeckSlideIndex,
+    deckNavTotal,
+    effectiveDeck,
+    manualEditMode,
+    previewStateKey,
+    showDeckNavigation,
+    t,
+  ]);
   const versioningAvailable = isHtmlVersionableFile(file);
   const commentPreviewLayoutClass = [
     'comment-preview-layer',
@@ -18501,7 +18545,7 @@ function HtmlViewer({
                   >
                     <Icon name="chevron-left" size={14} />
                   </button>
-                  <span className="deck-floating-count" aria-live="polite">
+                  <span className="deck-floating-count">
                     <strong>{activeDeckSlideIndex + 1}</strong>
                     <span>/</span>
                     <span>{deckNavTotal}</span>
@@ -18535,6 +18579,16 @@ function HtmlViewer({
                     <kbd>R</kbd>
                   </button>
                 </div>
+              ) : null}
+              {effectiveDeck && showDeckNavigation && !manualEditMode ? (
+                <VisuallyHidden
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  data-testid="deck-page-announcement"
+                >
+                  {deckPageAnnouncement}
+                </VisuallyHidden>
               ) : null}
               {commentComposer}
               {boardMode && !commentCreateMode && hoveredCommentTarget && (!activeCommentTarget || commentPortalHost) ? (
