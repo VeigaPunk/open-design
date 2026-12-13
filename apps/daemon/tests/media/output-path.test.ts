@@ -147,8 +147,30 @@ describe('media output resolves as a project-relative path', () => {
   });
 
   it.each([
+    ['./assets/hero.png', 'assets/hero.png'],
+    ['assets/./hero.png', 'assets/hero.png'],
+    ['assets//hero.png', 'assets/hero.png'],
+  ])('normalizes %s to %s', async (output, expected) => {
+    // '.' is a no-op in every path join the project performs, so a caller's
+    // natural `./assets/hero.png` guess must land exactly where it says.
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output,
+    });
+
+    expect(result.name).toBe(expected);
+    expect((await stat(path.join(projectDir, expected))).isFile()).toBe(true);
+    expect(await listProjectFiles()).toEqual([expected]);
+  });
+
+  it.each([
     ['parent traversal', '../evil.png'],
     ['nested traversal', 'assets/../../evil.png'],
+    ['dot-segment traversal', 'assets/../evil.png'],
     ['absolute path', '/etc/passwd'],
     ['drive letter', 'C:/Windows/system32/evil.png'],
     ['reserved project segment', '.file-versions/evil.png'],
