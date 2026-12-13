@@ -3407,6 +3407,7 @@ export const zhTW: Dict = {
   "sketch.tooltipDirty": "尚未儲存",
   "sketch.tooltipClean": "已儲存",
   "fileViewer.empty": "請選擇一個檔案檢視。",
+  "fileViewer.deckThumbnailTruncation": "靜態縮圖僅涵蓋 {total} 張投影片中的 {capped} 張。全部 {total} 張投影片將顯示即時縮圖。",
   "fileViewer.loading": "載入中…",
   "fileViewer.exportPptx": "匯出為 PPTX",
   "fileViewer.openInNewTab": "在新分頁中開啟",

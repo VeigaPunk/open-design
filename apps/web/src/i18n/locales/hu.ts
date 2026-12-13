@@ -3168,6 +3168,7 @@ export const hu: Dict = {
   'sketch.tooltipDirty': 'Mentetlen változtatások',
   'sketch.tooltipClean': 'Mentve',
   'fileViewer.empty': 'Válassz fájlt a megtekintéshez.',
+  'fileViewer.deckThumbnailTruncation': 'A statikus bélyegképek a(z) {total} diából csak {capped} diát fednek le. Mind a(z) {total} dia élő bélyegképeket jelenít meg.',
   'fileViewer.loading': 'Betöltés…',
   'fileViewer.exportPptx': 'Exportálás PPTX-ként',
   'fileViewer.openInNewTab': 'Megnyitás új lapon',

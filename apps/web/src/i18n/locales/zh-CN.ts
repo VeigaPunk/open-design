@@ -3396,6 +3396,7 @@ export const zhCN: Dict = {
   "sketch.tooltipDirty": "尚未保存",
   "sketch.tooltipClean": "已保存",
   "fileViewer.empty": "请选择一个文件查看。",
+  "fileViewer.deckThumbnailTruncation": "静态缩略图仅覆盖 {total} 张幻灯片中的 {capped} 张。全部 {total} 张幻灯片将显示实时缩略图。",
   "fileViewer.loading": "加载中…",
   "fileViewer.exportPptx": "导出为 PPTX",
   "fileViewer.openInNewTab": "在新标签页中打开",

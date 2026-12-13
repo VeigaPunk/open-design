@@ -3190,6 +3190,7 @@ export const en: Dict = {
   'sketch.tooltipDirty': 'Unsaved changes',
   'sketch.tooltipClean': 'Saved',
   'fileViewer.empty': 'Select a file to view.',
+  'fileViewer.deckThumbnailTruncation': 'Static thumbnails capped at {capped} of {total} slides. Showing live thumbnails for all {total} slides.',
   'fileViewer.loading': 'Loading…',
   'fileViewer.exportPptx': 'Export as PPTX',
   'fileViewer.openInNewTab': 'Open in new tab',

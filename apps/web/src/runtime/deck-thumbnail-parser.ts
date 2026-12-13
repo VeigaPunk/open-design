@@ -59,11 +59,17 @@ export interface ParsedDeckThumbnails {
   ancestors: DeckThumbnailAncestor[];
   designWidth: number;
   designHeight: number;
+  /** Number of slides the deck actually has, including any past the cap. */
+  totalSlides: number;
+  /** True when `slides` was capped at `DECK_THUMBNAIL_MAX_SLIDES`. */
+  truncated: boolean;
 }
 
 const DEFAULT_DESIGN_WIDTH = 1920;
 const DEFAULT_DESIGN_HEIGHT = 1080;
-const MAX_SLIDES = 200;
+
+/** Upper bound on parsed slide thumbnails; a bigger deck sets `truncated`. */
+export const DECK_THUMBNAIL_MAX_SLIDES = 200;
 
 const FONT_HOSTS = new Set([
   'fonts.googleapis.com',
@@ -100,6 +106,8 @@ function unrenderable(reason: DeckThumbnailFallbackReason): ParsedDeckThumbnails
     ancestors: [],
     designWidth: DEFAULT_DESIGN_WIDTH,
     designHeight: DEFAULT_DESIGN_HEIGHT,
+    totalSlides: 0,
+    truncated: false,
   };
 }
 
@@ -185,8 +193,10 @@ export function parseDeckThumbnails(html: string, baseHref?: string): ParsedDeck
   const styleText = rewriteRootSelectors(withoutFonts);
 
   const ancestors = collectAncestors(slideEls[0]!);
+  const totalSlides = slideEls.length;
+  const truncated = totalSlides > DECK_THUMBNAIL_MAX_SLIDES;
   const slides = slideEls
-    .slice(0, MAX_SLIDES)
+    .slice(0, DECK_THUMBNAIL_MAX_SLIDES)
     .map((el) => processSlideHtml(el, baseHref, designSize.width, designSize.height));
 
   return {
@@ -198,6 +208,8 @@ export function parseDeckThumbnails(html: string, baseHref?: string): ParsedDeck
     ancestors,
     designWidth: designSize.width,
     designHeight: designSize.height,
+    totalSlides,
+    truncated,
   };
 }
 

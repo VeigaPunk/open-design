@@ -3168,6 +3168,7 @@ export const ja: Dict = {
   'sketch.tooltipDirty': '未保存の変更があります',
   'sketch.tooltipClean': '保存済み',
   'fileViewer.empty': 'ファイルを選択して表示します。',
+  'fileViewer.deckThumbnailTruncation': '静的サムネイルは {total} 枚中 {capped} 枚までです。{total} 枚すべてのスライドではライブサムネイルを表示します。',
   'fileViewer.loading': '読み込み中…',
   'fileViewer.exportPptx': 'PPTX としてエクスポート',
   'fileViewer.openInNewTab': '新しいタブで開く',

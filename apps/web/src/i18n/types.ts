@@ -4074,6 +4074,7 @@ export interface Dict {
   'sketch.tooltipDirty': string;
   'sketch.tooltipClean': string;
   'fileViewer.empty': string;
+  'fileViewer.deckThumbnailTruncation': string;
   'fileViewer.loading': string;
   'fileViewer.exportPptx': string;
   'fileViewer.openInNewTab': string;

@@ -3179,6 +3179,7 @@ export const fa: Dict = {
   'sketch.tooltipDirty': 'تغییرات ذخیره نشده',
   'sketch.tooltipClean': 'ذخیره شد',
   'fileViewer.empty': 'یک فایل را برای مشاهده انتخاب کنید.',
+  'fileViewer.deckThumbnailTruncation': 'تصاویر بندانگشتی ثابت فقط {capped} از {total} اسلاید را پوشش می‌دهند. برای همهٔ {total} اسلاید، تصاویر بندانگشتی زنده نمایش داده می‌شود.',
   'fileViewer.loading': 'در حال بارگذاری…',
   'fileViewer.exportPptx': 'صادرکردن به PPTX',
   'fileViewer.openInNewTab': 'باز کردن در تب جدید',

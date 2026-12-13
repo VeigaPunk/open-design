@@ -3409,11 +3409,10 @@ function manualEditPatchKindToTracking(patch: ManualEditPatch): TrackingArtifact
 }
 
 function sourceLooksLikeDeckPreview(source: string | null | undefined): boolean {
-  if (!source) return false;
-  return (
-    /class\s*=\s*['"](?:[^'"]*\s)?slide(?:\s|['"])/i.test(source) ||
-    sourceLooksLikeNavigableDeck(source)
-  );
+  // Bare `.slide` is shared with carousels and static testimonial pages; only a
+  // deck that exposes real navigation (structured slides / deck-stage / legacy
+  // numbered screens) may enter deck mode.
+  return sourceLooksLikeNavigableDeck(source);
 }
 
 export function fileVersionPreviewOptions(
@@ -10345,7 +10344,9 @@ function HtmlViewer({
   // Detect deck-shaped HTML even when the project's skill didn't declare
   // `mode: deck`. Freeform projects often produce a deck because the user
   // asked for one in plain prose; without this, prev/next and Present
-  // never surface and the deck becomes a static, unnavigable preview.
+  // never surface and the deck becomes a static, unnavigable preview. The
+  // predicate requires structured deck markup: a bare `.slide` class is also
+  // carousel and testimonial markup, so it is not deck evidence on its own.
   const looksLikeDeck = useMemo(() => {
     const s = routingHtmlSource;
     return sourceLooksLikeDeckPreview(s);
@@ -10427,7 +10428,6 @@ function HtmlViewer({
   );
   const showSpeakerNotesPanel = source !== null && effectiveDeck && mode === 'preview';
   const activeSpeakerNote = speakerNotes[activeDeckSlideIndex] ?? '';
-  const deckSlideTotal = Math.max(deckSlideCount, speakerNotes.length, showDeckNavigation ? 1 : 0);
   // Fire the deck_viewer surface_view once per opened artifact, the first time
   // its HTML is recognized as a slide deck and the slide chrome mounts. This is
   // the entry/denominator for the deck experience funnel. Keyed by
@@ -11661,14 +11661,30 @@ function HtmlViewer({
   // saturating the main thread on entry. Decks we can't statically render
   // (external CSS, viewport-sized slides, no inline styles) keep the iframe
   // fallback via `parsedDeck = null`.
-  const parsedDeckThumbnails = useMemo(() => {
-    if (!effectiveDeck || !deckVisualSource) return null;
-    const parsed = parseDeckThumbnails(
-      deckVisualSource,
-      latestSrcDocPreviewBaseHref,
-    );
-    return parsed.renderable ? parsed : null;
-  }, [effectiveDeck, deckVisualSource, latestSrcDocPreviewBaseHref]);
+  const deckThumbnailParse = useMemo(
+    () => (!effectiveDeck || !deckVisualSource
+      ? null
+      : parseDeckThumbnails(deckVisualSource, latestSrcDocPreviewBaseHref)),
+    [effectiveDeck, deckVisualSource, latestSrcDocPreviewBaseHref],
+  );
+  // A deck over the static cap parses only its first N slides. Falling back to
+  // live iframe thumbnails for the whole deck keeps the rail honest instead of
+  // silently rendering a truncated prefix.
+  const deckThumbnailTruncated = Boolean(
+    deckThumbnailParse?.renderable && deckThumbnailParse.truncated,
+  );
+  const parsedDeckThumbnails =
+    deckThumbnailParse?.renderable && !deckThumbnailParse.truncated
+      ? deckThumbnailParse
+      : null;
+  // Count every slide the deck actually has, including slides past the static
+  // thumbnail cap, so the rail and the navigation counter agree (e.g. 201).
+  const deckSlideTotal = Math.max(
+    deckSlideCount,
+    deckThumbnailParse?.renderable ? deckThumbnailParse.totalSlides : 0,
+    speakerNotes.length,
+    showDeckNavigation ? 1 : 0,
+  );
   // Stable thunk so HtmlViewer's frequent re-renders (slide state, streaming
   // edits) never invalidate the memoized rail; the ref always calls the
   // freshest goToSlide closure.
@@ -17403,7 +17419,11 @@ function HtmlViewer({
                 data-tooltip={t('fileViewer.previousSlide')}
                 data-tooltip-placement="bottom"
                 aria-label={t('fileViewer.previousSlide')}
-                disabled={slideState !== null && slideState.active <= 0}
+                disabled={
+                  slideState === null ||
+                  slideState.count <= 1 ||
+                  slideState.active <= 0
+                }
               >
                 <Icon name="chevron-right" size={14} style={{ transform: 'rotate(180deg)' }} />
               </button>
@@ -17421,7 +17441,8 @@ function HtmlViewer({
                 data-tooltip-placement="bottom"
                 aria-label={t('fileViewer.nextSlide')}
                 disabled={
-                  slideState !== null &&
+                  slideState === null ||
+                  slideState.count <= 1 ||
                   slideState.active >= slideState.count - 1
                 }
               >
@@ -18147,6 +18168,20 @@ function HtmlViewer({
                   handleDeckThumbnailSelect(index);
                 }}
               />
+            ) : null}
+            {showDeckThumbnailRail && !deckThumbnailsCollapsed && deckThumbnailTruncated ? (
+              <div
+                className="preview-asset-warning"
+                role="status"
+                data-testid="deck-thumbnail-truncation-notice"
+              >
+                <span>
+                  {t('fileViewer.deckThumbnailTruncation', {
+                    capped: deckThumbnailParse?.slides.length ?? 0,
+                    total: deckNavTotal,
+                  })}
+                </span>
+              </div>
             ) : null}
             <div
               className={manualEditMode ? 'manual-edit-canvas' : 'comment-preview-canvas'}
