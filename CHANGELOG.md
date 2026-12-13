@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [Fixed] New Project waits for the template catalogue before picking a "Start from" default, a malformed surface in the URL falls back instead of crashing, and deck keyboard navigation works again.
 - [Added] Surfaces are addressable through `/start/<surface>` deep links backed by a read-only surface catalogue, so entry points and discovery surfaces stay in sync.
 - [Fixed] Media generation treats `output` as a project-relative path and refuses any target that would leave the project, follow a symlink out of it, or overwrite a directory, before the provider is called.
-- [Fixed] Vela video generation asks for generated audio on models that require it, so magi-2 submissions are no longer rejected as invalid requests.
+- [Fixed] Vela video generation asks for generated audio on models that require it, so magi-2 submissions are no longer rejected as invalid requests, and a request refused for lack of credits now reports that as a billing problem with an add-credit path instead of an unclassified bad request.
 
 ## [0.9.0] - 2026-05-29
 
