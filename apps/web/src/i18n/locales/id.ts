@@ -3168,6 +3168,7 @@ export const id: Dict = {
   'sketch.tooltipDirty': 'Ada perubahan belum disimpan',
   'sketch.tooltipClean': 'Tersimpan',
   'fileViewer.empty': 'Pilih file untuk dilihat.',
+  'fileViewer.deckThumbnailTruncation': 'Thumbnail statis masih dibatasi hingga {capped} dari {total} slide. Thumbnail langsung ditampilkan untuk semua {total} slide.',
   'fileViewer.loading': 'Memuat file...',
   'fileViewer.exportPptx': 'Ekspor PPTX',
   'fileViewer.openInNewTab': 'Buka di tab baru',

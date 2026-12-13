@@ -3168,6 +3168,7 @@ export const ko: Dict = {
   'sketch.tooltipDirty': '저장되지 않은 변경 사항',
   'sketch.tooltipClean': '저장됨',
   'fileViewer.empty': '보려는 파일을 선택하세요.',
+  'fileViewer.deckThumbnailTruncation': '정적 썸네일은 전체 {total}개 슬라이드 중 {capped}개까지만 표시됩니다. 전체 {total}개 슬라이드에는 실시간 썸네일이 표시됩니다.',
   'fileViewer.loading': '불러오는 중…',
   'fileViewer.exportPptx': 'PPTX로 내보내기',
   'fileViewer.openInNewTab': '새 탭에서 열기',

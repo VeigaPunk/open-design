@@ -3179,6 +3179,7 @@ export const esES: Dict = {
   'sketch.tooltipDirty': 'Cambios sin guardar',
   'sketch.tooltipClean': 'Guardado',
   'fileViewer.empty': 'Selecciona un archivo para verlo.',
+  'fileViewer.deckThumbnailTruncation': 'Las miniaturas estáticas están limitadas a {capped} de {total} diapositivas. Se muestran miniaturas en vivo para las {total} diapositivas.',
   'fileViewer.loading': 'Cargando…',
   'fileViewer.exportPptx': 'Exportar como PPTX',
   'fileViewer.openInNewTab': 'Abrir en pestaña nueva',

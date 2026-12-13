@@ -3168,6 +3168,7 @@ export const th: Dict = {
   'sketch.tooltipDirty': 'มีการเปลี่ยนผ่าน',
   'sketch.tooltipClean': 'บันทึกสมบูรณ์',
   'fileViewer.empty': 'คลิกที่ไฟล์เพื่อแสดงดู',
+  'fileViewer.deckThumbnailTruncation': 'ภาพขนาดย่อแบบสแตติกครอบคลุมเพียง {capped} จาก {total} สไลด์ ระบบจะแสดงภาพขนาดย่อแบบสดสำหรับทั้ง {total} สไลด์',
   'fileViewer.loading': 'กำลังเรียกโหลด…',
   'fileViewer.exportPptx': 'ส่งข้อมูลเป็น PPTX',
   'fileViewer.openInNewTab': 'เข้าจากหน้าต่างใหม่',

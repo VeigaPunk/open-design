@@ -3168,6 +3168,7 @@ export const pl: Dict = {
   'sketch.tooltipDirty': 'Niezapisane zmiany',
   'sketch.tooltipClean': 'Zapisano',
   'fileViewer.empty': 'Wybierz plik, aby go wyświetlić.',
+  'fileViewer.deckThumbnailTruncation': 'Statyczne miniatury obejmują tylko {capped} z {total} slajdów. Dla wszystkich {total} slajdów wyświetlane są miniatury na żywo.',
   'fileViewer.loading': 'Ładowanie…',
   'fileViewer.exportPptx': 'Eksportuj jako PPTX',
   'fileViewer.openInNewTab': 'Otwórz w nowej karcie',

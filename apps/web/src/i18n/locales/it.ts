@@ -3168,6 +3168,7 @@ export const it: Dict = {
   'sketch.tooltipDirty': 'Modifiche non salvate',
   'sketch.tooltipClean': 'Salvato',
   'fileViewer.empty': 'Seleziona un file da visualizzare.',
+  'fileViewer.deckThumbnailTruncation': 'Le miniature statiche coprono solo {capped} diapositive su {total}. Per tutte le {total} diapositive vengono mostrate miniature in tempo reale.',
   'fileViewer.loading': 'Caricamento…',
   'fileViewer.exportPptx': 'Esporta in PPTX',
   'fileViewer.openInNewTab': 'Apri in una nuova scheda',

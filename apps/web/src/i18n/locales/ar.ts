@@ -3179,6 +3179,7 @@ export const ar: Dict = {
   'sketch.tooltipDirty': 'تغييرات غير محفوظة',
   'sketch.tooltipClean': 'تم الحفظ',
   'fileViewer.empty': 'اختر ملفاً لعرضه.',
+  'fileViewer.deckThumbnailTruncation': 'الصور المصغرة الثابتة تغطي {capped} من أصل {total} شريحة فقط. تُعرض الصور المصغرة المباشرة لجميع الشرائح البالغ عددها {total}.',
   'fileViewer.loading': 'جاري التحميل...',
   'fileViewer.exportPptx': 'تصدير كـ PPTX',
   'fileViewer.openInNewTab': 'فتح في علامة تبويب جديدة',

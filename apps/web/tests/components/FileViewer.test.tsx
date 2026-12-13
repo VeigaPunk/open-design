@@ -8842,6 +8842,48 @@ describe('FileViewer SVG artifacts', () => {
   });
 });
 
+  it('shows a truncation notice and live thumbnails for a deck past the static cap', async () => {
+    class IdleIntersectionObserver {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    }
+    vi.stubGlobal(
+      'IntersectionObserver',
+      IdleIntersectionObserver as unknown as typeof IntersectionObserver,
+    );
+    const slides = Array.from(
+      { length: 201 },
+      (_, index) => `<section class="slide">Slide ${index + 1}</section>`,
+    ).join('');
+    const file = baseFile({
+      name: 'long-deck.html',
+      path: 'long-deck.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        isDeck
+        liveHtml={`<html><head><style>.slide { width: 1920px; height: 1080px; }</style></head><body><div class="deck">${slides}</div></body></html>`}
+      />,
+    );
+
+    const notice = screen.getByTestId('deck-thumbnail-truncation-notice');
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(notice.textContent).toContain('Static thumbnails capped at 200 of 201 slides.');
+    expect(notice.textContent).toContain('Showing live thumbnails for all 201 slides.');
+    expect(container.querySelectorAll('.deck-thumbnail-button')).toHaveLength(201);
+    expect(container.querySelector('.deck-floating-count')?.textContent).toContain('201');
+    await waitFor(() => {
+      expect(container.querySelectorAll('.deck-thumbnail-frame iframe').length).toBeGreaterThan(0);
+    });
+  });
+
 describe('FileViewer tweaks toolbar', () => {
   const t = (key: keyof Dict) => {
     const labels: Partial<Record<keyof Dict, string>> = {

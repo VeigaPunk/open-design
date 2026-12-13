@@ -3168,6 +3168,7 @@ export const tr: Dict = {
   'sketch.tooltipDirty': 'Kaydedilmemiş değişiklikler',
   'sketch.tooltipClean': 'Kaydedildi',
   'fileViewer.empty': 'Görüntülemek için bir dosya seçin.',
+  'fileViewer.deckThumbnailTruncation': 'Statik küçük resimler {total} slaytın yalnızca {capped} tanesini kapsar. {total} slaytın tamamı için canlı küçük resimler gösterilir.',
   'fileViewer.loading': 'Yükleniyor…',
   'fileViewer.exportPptx': 'PPTX olarak dışa aktar',
   'fileViewer.openInNewTab': 'Yeni sekmede aç',
