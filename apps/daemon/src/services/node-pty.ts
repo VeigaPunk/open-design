@@ -6,12 +6,30 @@ import type * as NodePty from 'node-pty';
 
 const NODE_PTY_UNAVAILABLE_CODE = 'NODE_PTY_UNAVAILABLE';
 
+/**
+ * What an operator does about a missing/uncompiled node-pty addon. Source
+ * installs on Linux have no published prebuild, so pnpm must be allowed to run
+ * node-pty's install script (`onlyBuiltDependencies`) and compile it.
+ */
+export const NODE_PTY_REMEDY =
+  'Rebuild the native addon for this Node.js with `pnpm rebuild node-pty` in the Open Design checkout '
+  + '(pnpm must be allowed to run node-pty\'s build script), or reinstall the packaged app.';
+
 export class NodePtyUnavailableError extends Error {
   readonly code = NODE_PTY_UNAVAILABLE_CODE;
+  /**
+   * First line of the loader failure, e.g. node-pty's
+   * `Failed to load native module: pty.node, checked: …`. Node appends a
+   * `Require stack` of absolute install paths on later lines; those stay in
+   * `cause` and are not part of the user-facing reason.
+   */
+  readonly reason: string;
 
   constructor(cause: unknown) {
-    super('The native PTY helper could not be loaded.', { cause });
+    const reason = (cause instanceof Error ? cause.message : String(cause)).split('\n', 1)[0]!.trim();
+    super(`The native PTY helper (node-pty) could not be loaded: ${reason}`, { cause });
     this.name = 'NodePtyUnavailableError';
+    this.reason = reason;
   }
 }
 
@@ -21,6 +39,8 @@ export function isNodePtyUnavailableError(error: unknown): error is NodePtyUnava
       error instanceof Error
       && 'code' in error
       && error.code === NODE_PTY_UNAVAILABLE_CODE
+      && 'reason' in error
+      && typeof error.reason === 'string'
     );
 }
 
