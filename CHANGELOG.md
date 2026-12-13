@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - [Fixed] Owner sharing overlays, retained links, and publication progress now match the final sharing design. Published-link popovers retain comment-sync status text and retry actions without a bordered card; a previously published link stays copyable when workspace access is lost.
 - [Changed] Retired the official Nix flake, Home Manager/NixOS modules, and lockfile-coupled Nix CI maintenance. OpenDesign still discovers agent CLIs installed through Nix profiles on NixOS and nix-darwin hosts.
+- [Fixed] Figma URL import keeps the dialog open with the URL and notes intact when opening a project fails, and a project left empty by a failed `.fig` decode is cleaned up instead of lingering in the project list.
+- [Fixed] HTML, deck and media previews stay sandboxed while allowing links to open, a bare `.slide` file is no longer treated as a deck, deck thumbnails report truncation and the real slide count, and the settled slide is announced once instead of on every step.
+- [Fixed] New Project waits for the template catalogue before picking a "Start from" default, a malformed surface in the URL falls back instead of crashing, and deck keyboard navigation works again.
+- [Added] Surfaces are addressable through `/start/<surface>` deep links backed by a read-only surface catalogue, so entry points and discovery surfaces stay in sync.
+- [Fixed] Media generation treats `output` as a project-relative path and refuses any target that would leave the project, follow a symlink out of it, or overwrite a directory, before the provider is called.
+- [Fixed] Vela video generation asks for generated audio on models that require it, so magi-2 submissions are no longer rejected as invalid requests.
 
 ## [0.9.0] - 2026-05-29
 
