@@ -723,6 +723,40 @@ describe('OpenAI-compatible media providers', () => {
     );
   });
 
+  it('keeps the plain message for a body-less non-404 failure on the edits route', async () => {
+    await writeConfig({
+      providers: {
+        'custom-image': {
+          apiKey: 'proxy-test-key',
+          baseUrl: 'https://proxy.example.test/v1',
+          model: 'acme-image-edit-model',
+        },
+      },
+    });
+    const projectDir = path.join(projectsRoot, 'project-1');
+    await mkdir(projectDir, { recursive: true });
+    await writeFile(
+      path.join(projectDir, 'reference.png'),
+      Buffer.from(PNG_BASE64, 'base64'),
+    );
+
+    const fetchMock = vi.fn(async () => new Response('', { status: 502 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const failure = generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'custom-image',
+      prompt: 'Turn this reference into a blueprint-style UI illustration',
+      image: 'reference.png',
+      output: 'edits-bad-gateway.png',
+    });
+    await expect(failure).rejects.toThrow(/custom image 502: $/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('renders ImageRouter images through the OpenAI-compatible JSON endpoint', async () => {
     process.env.OD_IMAGEROUTER_API_KEY = 'ir-test-key';
 

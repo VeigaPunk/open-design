@@ -1470,7 +1470,7 @@ function customImageOverridesOpenAIModel(
   return model === ctx.model || model === ctx.wireModel;
 }
 
-/** Appended to a body-less error from the /images/edits route. */
+/** Appended to a body-less 404 from the /images/edits route. */
 const MISSING_EDITS_ROUTE_HINT =
   '— the provider endpoint has no /images/edits route; reference images need a provider that accepts them on /images/generations';
 
@@ -1481,10 +1481,10 @@ async function parseOpenAICompatibleJson(
 ): Promise<any> {
   const text = await resp.text();
   if (!resp.ok) {
-    // A body-less answer says nothing about which route is missing; name
-    // it when the caller knows the request went to a route the provider
-    // may not publish. Every other message is byte-for-byte unchanged.
-    const detail = emptyBodyHint && !text.trim()
+    // A body-less 404 says nothing about which route is missing; name it
+    // when the caller knows the request went to a route the provider may
+    // not publish. Every other message is byte-for-byte unchanged.
+    const detail = emptyBodyHint && resp.status === 404 && !text.trim()
       ? `(empty response body) ${emptyBodyHint}`
       : truncate(text, 240);
     throw new Error(`${providerTag} ${resp.status}: ${detail}`);
