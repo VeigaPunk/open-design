@@ -13,13 +13,17 @@
  * provider is contacted and nothing is billed.
  */
 
+import { execFile as execFileCb } from 'node:child_process';
 import type { Dirent } from 'node:fs';
-import { mkdir, mkdtemp, readdir, rm, stat, symlink } from 'node:fs/promises';
+import { link, lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { generateMedia, mediaOutputWriteTestHooks } from '../../src/media/index.js';
+import { generateMedia } from '../../src/media/index.js';
+
+const execFile = promisify(execFileCb);
 
 // `bfl` has no renderer wired up, so (provider, surface) falls through to the
 // stub — the cheapest deterministic path through the dispatcher.
@@ -55,7 +59,6 @@ describe('media output resolves as a project-relative path', () => {
 
   afterEach(async () => {
     vi.unstubAllGlobals();
-    mediaOutputWriteTestHooks.beforeWrite = null;
     if (originalAllowStubs == null) delete process.env.OD_MEDIA_ALLOW_STUBS;
     else process.env.OD_MEDIA_ALLOW_STUBS = originalAllowStubs;
     if (originalImageRouterKey == null) delete process.env.OD_IMAGEROUTER_API_KEY;
@@ -397,9 +400,6 @@ describe('media output resolves as a project-relative path', () => {
     // link appearing in the window must make it fail, never be followed.
     const outside = path.join(root, 'outside');
     await mkdir(outside, { recursive: true });
-    mediaOutputWriteTestHooks.beforeWrite = async (writeTarget) => {
-      await symlink(path.join(outside, 'evil.png'), writeTarget);
-    };
 
     await expect(generateMedia({
       projectRoot,
@@ -408,9 +408,130 @@ describe('media output resolves as a project-relative path', () => {
       ...STUB_IMAGE,
       prompt: 'a hero image',
       output: 'hero.png',
+      beforeWriteForTest: async (writeTarget: string) => {
+        await symlink(path.join(outside, 'evil.png'), writeTarget);
+      },
     })).rejects.toThrow();
 
     expect(await readdir(outside)).toEqual([]);
     await expect(stat(path.join(outside, 'evil.png'))).rejects.toThrow();
+  });
+
+  it('overwrites an existing regular output file without leaving a temp file behind', async () => {
+    const request = {
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'hero.png',
+    };
+
+    await generateMedia(request);
+    const result = await generateMedia(request);
+
+    expect(result.name).toBe('hero.png');
+    expect((await stat(path.join(projectDir, 'hero.png'))).size).toBe(result.size);
+    // The replacement goes through a temp file; it must be rename()d away, not
+    // left beside the target.
+    expect(await listProjectFiles()).toEqual(['hero.png']);
+  });
+
+  it('does not follow a symlink swapped in over an existing output file', async () => {
+    // The target WAS a regular file at check time, so it is replaced through a
+    // temp file + rename(): rename(2) exchanges the directory entry, so a link
+    // dropped in that window is replaced rather than followed.
+    const outside = path.join(root, 'outside');
+    await mkdir(outside, { recursive: true });
+    await mkdir(projectDir, { recursive: true });
+    await writeFile(path.join(projectDir, 'hero.png'), 'previous bytes');
+
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'hero.png',
+      beforeWriteForTest: async (writeTarget: string) => {
+        await rm(writeTarget, { force: true });
+        await symlink(path.join(outside, 'evil.png'), writeTarget);
+      },
+    });
+
+    expect(result.name).toBe('hero.png');
+    expect(await readdir(outside)).toEqual([]);
+    const written = await lstat(path.join(projectDir, 'hero.png'));
+    expect(written.isSymbolicLink()).toBe(false);
+    expect(written.isFile()).toBe(true);
+    expect(written.size).toBe(result.size);
+    await expect(stat(path.join(outside, 'evil.png'))).rejects.toThrow();
+  });
+
+  it('refuses to overwrite a hard-linked output file before calling the provider', async () => {
+    const outside = path.join(root, 'outside');
+    await mkdir(outside, { recursive: true });
+    await mkdir(projectDir, { recursive: true });
+    const secretPath = path.join(outside, 'secret.txt');
+    await writeFile(secretPath, 'original bytes');
+    await link(secretPath, path.join(projectDir, 'hero.png'));
+
+    process.env.OD_IMAGEROUTER_API_KEY = 'test-key';
+    delete process.env.OD_MEDIA_ALLOW_STUBS;
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({ data: [{ b64_json: JPEG_BASE64 }] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    ));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'openai/gpt-image-2',
+      prompt: 'a hero image',
+      output: 'hero.png',
+    })).rejects.toThrow(/hard links/);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await readFile(secretPath, 'utf8')).toBe('original bytes');
+  });
+
+  it.skipIf(process.platform === 'win32')('refuses to overwrite a FIFO output instead of blocking on it', async () => {
+    // Without the isFile() check this write opens the FIFO and never returns:
+    // there is no reader, so the open blocks until the test times out.
+    await mkdir(projectDir, { recursive: true });
+    await execFile('mkfifo', [path.join(projectDir, 'hero.png')]);
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'hero.png',
+    })).rejects.toThrow(/non-regular file/);
+  }, 2000);
+
+  it('refuses an existing in-project symlink that resolves into a reserved project directory', async () => {
+    // The request names `hero.png`, so the request-level reserved-segment
+    // check cannot see it; the link resolves into .file-versions, whose
+    // manifest must not be replaced by media bytes.
+    const reservedDir = path.join(projectDir, '.file-versions', 'abc');
+    await mkdir(reservedDir, { recursive: true });
+    await writeFile(path.join(reservedDir, 'manifest.json'), '{"entries":[]}');
+    await symlink('.file-versions/abc/manifest.json', path.join(projectDir, 'hero.png'));
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'hero.png',
+    })).rejects.toThrow(/reserved project path/);
+
+    expect(await readFile(path.join(reservedDir, 'manifest.json'), 'utf8')).toBe('{"entries":[]}');
   });
 });
