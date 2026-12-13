@@ -4095,6 +4095,8 @@ export const ru: Dict = {
   'settings.skillsOperationErrorInternal': 'На сервере что-то пошло не так. Повторите попытку.',
   'settings.skillsOperationErrorNetwork': 'Не удалось связаться с сервером. Проверьте соединение и повторите попытку.',
   'settings.skillsOperationErrorDetails': 'Сведения об ошибке',
+  'settings.skillsOperationErrorPermission': 'У вас нет прав на изменение этого навыка в этом рабочем пространстве. Возможно, он доступен только для чтения или принадлежит другому пользователю.',
+  'settings.skillsOperationErrorWorkspaceContext': 'Не удалось определить ваше рабочее пространство для этого запроса. Перезагрузите страницу и повторите попытку.',
   'settings.designSystems': 'Дизайн-системы',
   'settings.designSystemsHint': 'Просматривайте и переключайте доступные дизайн-системы',
   'settings.designSystemsInstalled': 'Установлено',

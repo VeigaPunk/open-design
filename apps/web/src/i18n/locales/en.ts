@@ -4120,6 +4120,8 @@ export const en: Dict = {
   'settings.skillsOperationErrorInternal': 'Something went wrong on the server. Please try again.',
   'settings.skillsOperationErrorNetwork': 'Could not reach the server. Check your connection and try again.',
   'settings.skillsOperationErrorDetails': 'Error details',
+  'settings.skillsOperationErrorPermission': 'You don’t have permission to change this skill in this workspace. It may be read-only or belong to someone else.',
+  'settings.skillsOperationErrorWorkspaceContext': 'Your workspace couldn’t be identified for this request. Reload the page and try again.',
   'settings.designSystems': 'Design Systems',
   'settings.designSystemsHint': 'Manage which design systems appear in the home gallery',
   'settings.designSystemsInstalled': 'Installed',

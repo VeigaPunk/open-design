@@ -4095,6 +4095,8 @@ export const ja: Dict = {
   'settings.skillsOperationErrorInternal': 'サーバーで問題が発生しました。もう一度お試しください。',
   'settings.skillsOperationErrorNetwork': 'サーバーに接続できませんでした。接続を確認してもう一度お試しください。',
   'settings.skillsOperationErrorDetails': 'エラーの詳細',
+  'settings.skillsOperationErrorPermission': 'このワークスペースでこのスキルを変更する権限がありません。読み取り専用か、他のユーザーが所有している可能性があります。',
+  'settings.skillsOperationErrorWorkspaceContext': 'このリクエストのワークスペースを特定できませんでした。ページを再読み込みしてもう一度お試しください。',
   'settings.designSystems': 'デザインシステム',
   'settings.designSystemsHint': 'エージェントが利用できるデザインシステムを管理',
   'settings.designSystemsInstalled': 'インストール済み',

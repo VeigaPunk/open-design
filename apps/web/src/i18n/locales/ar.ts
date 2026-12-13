@@ -4106,6 +4106,8 @@ export const ar: Dict = {
   'settings.skillsOperationErrorInternal': 'حدث خطأ ما على الخادم. حاول مرة أخرى.',
   'settings.skillsOperationErrorNetwork': 'تعذر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.',
   'settings.skillsOperationErrorDetails': 'تفاصيل الخطأ',
+  'settings.skillsOperationErrorPermission': 'ليس لديك إذن لتغيير هذه المهارة في مساحة العمل هذه. قد تكون للقراءة فقط أو مملوكة لشخص آخر.',
+  'settings.skillsOperationErrorWorkspaceContext': 'تعذر تحديد مساحة العمل الخاصة بك لهذا الطلب. أعد تحميل الصفحة وحاول مرة أخرى.',
   'settings.designSystems': 'أنظمة التصميم',
   'settings.designSystemsHint': 'تصفح وتفعيل أنظمة التصميم المتاحة للوكيل',
   'settings.designSystemsInstalled': 'مثبّتة',

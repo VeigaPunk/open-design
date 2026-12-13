@@ -51,6 +51,7 @@ function renderSkillsSection(
     filesById?: Record<string, Array<{ path: string; kind: 'file' | 'directory'; size: number | null }>>;
     importError?: { status: number; code?: string; message: string };
     deleteError?: { status: number; code?: string; message: string };
+    updateError?: { status: number; code?: string; message: string };
   },
 ) {
   const setCfg = vi.fn();
@@ -111,6 +112,13 @@ function renderSkillsSection(
       });
     }
     if (url.startsWith('/api/skills/') && init?.method === 'PUT') {
+      if (options?.updateError) {
+        const { status, code, message } = options.updateError;
+        return new Response(
+          JSON.stringify({ error: code ? { code, message } : message }),
+          { status, headers: { 'content-type': 'application/json' } },
+        );
+      }
       const id = decodeURIComponent(url.split('/').pop() ?? '');
       const payload = init.body
         ? (JSON.parse(init.body as string) as { name?: string; description?: string; body?: string; triggers?: string[] })
@@ -711,6 +719,116 @@ describe('SkillsSection', () => {
       zhCN['settings.skillsOperationErrorDetails'],
     );
     expect(details!.textContent).toContain('skill name "demo" is reserved');
+  });
+
+  // The import/save/delete routes also answer with workspace authorization
+  // codes (static-resource.ts: requireLocalOrigin, denyTeamSkillMutation,
+  // rejectSkillIdentityConflict, enforceSkillWorkspaceMutation). Each group
+  // must render one localized summary, keeping the daemon English as detail —
+  // on the delete row and in the edit form alike.
+  describe.each([
+    { locale: 'en' as const, dict: en },
+    { locale: 'zh-CN' as const, dict: zhCN },
+  ])('workspace skill operation errors ($locale)', ({ locale, dict }) => {
+    async function expectDeleteAlert(
+      error: { status: number; code: string; message: string },
+      key: keyof typeof en,
+    ) {
+      renderSkillsSection(
+        [makeSkill({ id: 'user-skill', name: 'User skill', source: 'user' })],
+        { locale, deleteError: error },
+      );
+      const row = await screen.findByTestId('skill-row-user-skill');
+      fireEvent.click(within(row).getByTestId('skills-delete'));
+      fireEvent.click(within(row).getByTestId('skills-delete-confirm'));
+      const alert = await within(row).findByRole('alert');
+      expect(alert.textContent).toContain(dict[key]);
+      const details = alert.querySelector('details');
+      expect(details?.querySelector('summary')?.textContent).toBe(
+        dict['settings.skillsOperationErrorDetails'],
+      );
+      expect(details?.textContent).toContain(error.message);
+    }
+
+    async function expectSaveError(
+      error: { status: number; code: string; message: string },
+      key: keyof typeof en,
+    ) {
+      renderSkillsSection(
+        [makeSkill({ id: 'user-skill', name: 'User skill', source: 'user' })],
+        { locale, updateError: error },
+      );
+      const row = await screen.findByTestId('skill-row-user-skill');
+      fireEvent.click(within(row).getByTestId('skills-edit'));
+      const form = await within(row).findByTestId('skills-edit-form');
+      fireEvent.change(within(form).getAllByRole('textbox').at(-1)!, {
+        target: { value: '# User skill\n\nChanged body.' },
+      });
+      fireEvent.click(within(form).getByTestId('skills-save'));
+      const errorBox = await waitFor(() => {
+        const box = form.querySelector('.library-import-error');
+        expect(box).toBeTruthy();
+        return box as HTMLElement;
+      });
+      expect(errorBox.textContent).toContain(dict[key]);
+      expect(errorBox.querySelector('details')?.textContent).toContain(error.message);
+    }
+
+    it('localizes a permission refusal on delete and on save', async () => {
+      await expectDeleteAlert(
+        { status: 403, code: 'FORBIDDEN', message: 'local origin required' },
+        'settings.skillsOperationErrorPermission',
+      );
+      cleanup();
+      await expectSaveError(
+        {
+          status: 403,
+          code: 'WORKSPACE_SKILL_PERMISSION_DENIED',
+          message: 'workspace skill mutation is not allowed',
+        },
+        'settings.skillsOperationErrorPermission',
+      );
+      cleanup();
+      await expectSaveError(
+        {
+          status: 403,
+          code: 'WORKSPACE_RESOURCE_MANAGE_DENIED',
+          message: 'Team Skill mirrors are read-only',
+        },
+        'settings.skillsOperationErrorPermission',
+      );
+    });
+
+    it('localizes a missing workspace context on delete and on save', async () => {
+      await expectDeleteAlert(
+        {
+          status: 400,
+          code: 'WORKSPACE_CONTEXT_INCOMPLETE',
+          message: 'both workspace and member identity are required',
+        },
+        'settings.skillsOperationErrorWorkspaceContext',
+      );
+      cleanup();
+      await expectSaveError(
+        {
+          status: 400,
+          code: 'WORKSPACE_CONTEXT_REQUIRED',
+          message: 'an explicit workspace context is required',
+        },
+        'settings.skillsOperationErrorWorkspaceContext',
+      );
+    });
+
+    it('localizes a Personal skill id owned by another member as a name conflict', async () => {
+      await expectSaveError(
+        {
+          status: 409,
+          code: 'WORKSPACE_RESOURCE_ID_CONFLICT',
+          message: 'a Personal skill with this id belongs to another workspace member',
+        },
+        'settings.skillsOperationErrorConflict',
+      );
+    });
   });
 
   it('falls back to the raw daemon message for unmapped skill error codes', async () => {

@@ -4106,6 +4106,8 @@ export const esES: Dict = {
   'settings.skillsOperationErrorInternal': 'Algo salió mal en el servidor. Inténtalo de nuevo.',
   'settings.skillsOperationErrorNetwork': 'No se pudo contactar con el servidor. Comprueba tu conexión e inténtalo de nuevo.',
   'settings.skillsOperationErrorDetails': 'Detalles del error',
+  'settings.skillsOperationErrorPermission': 'No tienes permiso para cambiar esta skill en este espacio de trabajo. Puede ser de solo lectura o pertenecer a otra persona.',
+  'settings.skillsOperationErrorWorkspaceContext': 'No se pudo identificar tu espacio de trabajo para esta solicitud. Recarga la página e inténtalo de nuevo.',
   'settings.designSystems': 'Sistemas de diseño',
   'settings.designSystemsHint': 'Explora y activa los sistemas de diseño disponibles',
   'settings.designSystemsInstalled': 'Instalados',

@@ -4095,6 +4095,8 @@ export const it: Dict = {
   'settings.skillsOperationErrorInternal': 'Si è verificato un problema sul server. Riprova.',
   'settings.skillsOperationErrorNetwork': 'Impossibile raggiungere il server. Controlla la connessione e riprova.',
   'settings.skillsOperationErrorDetails': 'Dettagli dell\'errore',
+  'settings.skillsOperationErrorPermission': 'Non hai l’autorizzazione per modificare questa skill in questo spazio di lavoro. Potrebbe essere di sola lettura o appartenere a qualcun altro.',
+  'settings.skillsOperationErrorWorkspaceContext': 'Impossibile identificare il tuo spazio di lavoro per questa richiesta. Ricarica la pagina e riprova.',
   'settings.designSystems': 'Design system',
   'settings.designSystemsHint': 'Sfoglia e attiva i design system disponibili',
   'settings.designSystemsInstalled': 'Installati',

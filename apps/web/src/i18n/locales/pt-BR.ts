@@ -4095,6 +4095,8 @@ export const ptBR: Dict = {
   'settings.skillsOperationErrorInternal': 'Algo deu errado no servidor. Tente novamente.',
   'settings.skillsOperationErrorNetwork': 'Não foi possível alcançar o servidor. Verifique sua conexão e tente novamente.',
   'settings.skillsOperationErrorDetails': 'Detalhes do erro',
+  'settings.skillsOperationErrorPermission': 'Você não tem permissão para alterar esta skill neste espaço de trabalho. Ela pode ser somente leitura ou pertencer a outra pessoa.',
+  'settings.skillsOperationErrorWorkspaceContext': 'Não foi possível identificar seu espaço de trabalho para esta solicitação. Recarregue a página e tente novamente.',
   'settings.designSystems': 'Design systems',
   'settings.designSystemsHint': 'Explore e ative os design systems disponíveis',
   'settings.designSystemsInstalled': 'Instalados',

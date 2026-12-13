@@ -4095,6 +4095,8 @@ export const fr: Dict = {
   'settings.skillsOperationErrorInternal': 'Un problème est survenu sur le serveur. Veuillez réessayer.',
   'settings.skillsOperationErrorNetwork': 'Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.',
   'settings.skillsOperationErrorDetails': 'Détails de l\'erreur',
+  'settings.skillsOperationErrorPermission': 'Vous n’avez pas l’autorisation de modifier cette compétence dans cet espace de travail. Elle est peut-être en lecture seule ou appartient à quelqu’un d’autre.',
+  'settings.skillsOperationErrorWorkspaceContext': 'Votre espace de travail n’a pas pu être identifié pour cette demande. Rechargez la page et réessayez.',
   'settings.designSystems': 'Systèmes de design',
   'settings.designSystemsHint': 'Gérez les systèmes de design affichés dans la galerie d’accueil',
   'settings.designSystemsInstalled': 'Installés',

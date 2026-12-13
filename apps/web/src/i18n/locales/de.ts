@@ -4106,6 +4106,8 @@ export const de: Dict = {
   'settings.skillsOperationErrorInternal': 'Auf dem Server ist etwas schiefgelaufen. Bitte versuchen Sie es erneut.',
   'settings.skillsOperationErrorNetwork': 'Der Server konnte nicht erreicht werden. Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
   'settings.skillsOperationErrorDetails': 'Fehlerdetails',
+  'settings.skillsOperationErrorPermission': 'Sie haben keine Berechtigung, diesen Skill in diesem Arbeitsbereich zu ändern. Er ist möglicherweise schreibgeschützt oder gehört jemand anderem.',
+  'settings.skillsOperationErrorWorkspaceContext': 'Ihr Arbeitsbereich konnte für diese Anfrage nicht ermittelt werden. Laden Sie die Seite neu und versuchen Sie es erneut.',
   'settings.designSystems': 'Design-Systeme',
   'settings.designSystemsHint': 'Verfügbare Design-Systeme durchsuchen und umschalten',
   'settings.designSystemsInstalled': 'Installiert',

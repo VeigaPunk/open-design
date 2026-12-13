@@ -4308,6 +4308,8 @@ export const zhTW: Dict = {
   "settings.skillsOperationErrorInternal": "伺服器發生內部錯誤。請再試一次。",
   "settings.skillsOperationErrorNetwork": "無法連線到伺服器。請檢查網路連線後再試一次。",
   "settings.skillsOperationErrorDetails": "錯誤詳情",
+  "settings.skillsOperationErrorPermission": "你沒有權限在此工作區中修改該技能。它可能是唯讀的，或屬於其他成員。",
+  "settings.skillsOperationErrorWorkspaceContext": "無法識別此請求所屬的工作區。請重新整理頁面後再試一次。",
   "settings.designSystems": "設計系統",
   "settings.designSystemsHint": "管理首頁 Gallery 中顯示的設計系統",
   "settings.designSystemsInstalled": "已安裝",

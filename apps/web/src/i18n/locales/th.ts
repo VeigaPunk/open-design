@@ -4095,6 +4095,8 @@ export const th: Dict = {
   'settings.skillsOperationErrorInternal': 'เกิดข้อผิดพลาดบนเซิร์ฟเวอร์ โปรดลองอีกครั้ง',
   'settings.skillsOperationErrorNetwork': 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง',
   'settings.skillsOperationErrorDetails': 'รายละเอียดข้อผิดพลาด',
+  'settings.skillsOperationErrorPermission': 'คุณไม่มีสิทธิ์เปลี่ยนแปลงสกิลนี้ในพื้นที่ทำงานนี้ สกิลอาจเป็นแบบอ่านอย่างเดียวหรือเป็นของผู้อื่น',
+  'settings.skillsOperationErrorWorkspaceContext': 'ไม่สามารถระบุพื้นที่ทำงานของคุณสำหรับคำขอนี้ได้ โหลดหน้าใหม่แล้วลองอีกครั้ง',
   'settings.designSystems': 'ระบบดีไซน์',
   'settings.designSystemsHint': 'จัดการว่า design system ใดบ้างที่จะปรากฏในแกลเลอรีหน้าแรก',
   'settings.designSystemsInstalled': 'ติดตั้งแล้ว',

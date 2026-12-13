@@ -4106,6 +4106,8 @@ export const fa: Dict = {
   'settings.skillsOperationErrorInternal': 'در سرور مشکلی رخ داد. لطفاً دوباره تلاش کنید.',
   'settings.skillsOperationErrorNetwork': 'اتصال به سرور برقرار نشد. اتصال خود را بررسی کنید و دوباره تلاش کنید.',
   'settings.skillsOperationErrorDetails': 'جزئیات خطا',
+  'settings.skillsOperationErrorPermission': 'اجازه تغییر این مهارت را در این فضای کاری ندارید. ممکن است فقط‌خواندنی باشد یا متعلق به شخص دیگری باشد.',
+  'settings.skillsOperationErrorWorkspaceContext': 'فضای کاری شما برای این درخواست شناسایی نشد. صفحه را دوباره بارگذاری کنید و دوباره تلاش کنید.',
   'settings.designSystems': 'سیستم‌های طراحی',
   'settings.designSystemsHint': 'سیستم‌های طراحی موجود را مرور و فعال کنید',
   'settings.designSystemsInstalled': 'نصب‌شده',

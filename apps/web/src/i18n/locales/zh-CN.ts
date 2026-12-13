@@ -4300,6 +4300,8 @@ export const zhCN: Dict = {
   "settings.skillsOperationErrorInternal": "服务器发生内部错误。请重试。",
   "settings.skillsOperationErrorNetwork": "无法连接到服务器。请检查网络连接后重试。",
   "settings.skillsOperationErrorDetails": "错误详情",
+  "settings.skillsOperationErrorPermission": "你没有权限在此工作区中修改该技能。它可能是只读的，或属于其他成员。",
+  "settings.skillsOperationErrorWorkspaceContext": "无法识别此请求所属的工作区。请刷新页面后重试。",
   "settings.designSystems": "设计系统",
   "settings.designSystemsHint": "管理首页 Gallery 中显示的设计系统",
   "settings.designSystemsInstalled": "已安装",

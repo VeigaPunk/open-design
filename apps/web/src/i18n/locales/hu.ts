@@ -4095,6 +4095,8 @@ export const hu: Dict = {
   'settings.skillsOperationErrorInternal': 'Valami hiba történt a szerveren. Kérjük, próbálja újra.',
   'settings.skillsOperationErrorNetwork': 'Nem sikerült elérni a szervert. Ellenőrizze a kapcsolatot, és próbálja újra.',
   'settings.skillsOperationErrorDetails': 'Hiba részletei',
+  'settings.skillsOperationErrorPermission': 'Nincs jogosultsága a készség módosítására ebben a munkaterületben. Lehet, hogy csak olvasható, vagy valaki másé.',
+  'settings.skillsOperationErrorWorkspaceContext': 'Nem sikerült azonosítani a munkaterületét ehhez a kéréshez. Töltse újra az oldalt, és próbálja újra.',
   'settings.designSystems': 'Designrendszerek',
   'settings.designSystemsHint': 'Böngészd és kapcsold be az elérhető designrendszereket',
   'settings.designSystemsInstalled': 'Telepítve',

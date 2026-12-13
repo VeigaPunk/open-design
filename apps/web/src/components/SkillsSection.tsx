@@ -108,17 +108,33 @@ function skillMatchesSearch(skill: SkillSummary, q: string, locale: Locale): boo
 
 // Daemon skill operations fail with a stable machine-readable code
 // (SkillImportError: 'BAD_REQUEST' | 'CONFLICT' | 'NOT_FOUND' |
-// 'INTERNAL_ERROR', plus the client-side 'network_error' raised when the
-// request never reaches the daemon) alongside an English message. Map the
-// known codes to localized copy so non-English UIs never render the raw
-// daemon English as the primary error; the raw message stays available as
-// secondary detail below. Unknown codes fall back to the raw message.
+// 'INTERNAL_ERROR', the workspace gates on the import/save/delete routes,
+// plus the client-side 'network_error' raised when the request never reaches
+// the daemon) alongside an English message. Map the known codes to localized
+// copy so non-English UIs never render the raw daemon English as the primary
+// error; the raw message stays available as secondary detail below. Several
+// workspace codes share one user-facing meaning, so they share one key.
+// Unknown codes fall back to the raw message.
 const SKILL_ERROR_KEYS = {
   BAD_REQUEST: 'settings.skillsOperationErrorInvalid',
   CONFLICT: 'settings.skillsOperationErrorConflict',
+  // Another workspace member already owns a Personal skill with this id.
+  WORKSPACE_RESOURCE_ID_CONFLICT: 'settings.skillsOperationErrorConflict',
   NOT_FOUND: 'settings.skillsOperationErrorNotFound',
   INTERNAL_ERROR: 'settings.skillsOperationErrorInternal',
   network_error: 'settings.skillsOperationErrorNetwork',
+  // The request reached the daemon but may not change this skill: non-local
+  // origin, a read-only Team skill mirror, a skill bound to another member,
+  // or a frozen/deleted Team resource that cannot be edit-shadowed.
+  FORBIDDEN: 'settings.skillsOperationErrorPermission',
+  WORKSPACE_RESOURCE_MANAGE_DENIED: 'settings.skillsOperationErrorPermission',
+  WORKSPACE_SKILL_PERMISSION_DENIED: 'settings.skillsOperationErrorPermission',
+  WORKSPACE_RESOURCE_FROZEN: 'settings.skillsOperationErrorPermission',
+  WORKSPACE_RESOURCE_DELETED: 'settings.skillsOperationErrorPermission',
+  // The request carried a partial or no workspace identity where one is
+  // required; a reload re-establishes the workspace context.
+  WORKSPACE_CONTEXT_INCOMPLETE: 'settings.skillsOperationErrorWorkspaceContext',
+  WORKSPACE_CONTEXT_REQUIRED: 'settings.skillsOperationErrorWorkspaceContext',
 } as const;
 
 type SkillErrorKey = (typeof SKILL_ERROR_KEYS)[keyof typeof SKILL_ERROR_KEYS];

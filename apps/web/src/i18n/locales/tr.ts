@@ -4095,6 +4095,8 @@ export const tr: Dict = {
   'settings.skillsOperationErrorInternal': 'Sunucuda bir şeyler ters gitti. Lütfen tekrar deneyin.',
   'settings.skillsOperationErrorNetwork': 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.',
   'settings.skillsOperationErrorDetails': 'Hata ayrıntıları',
+  'settings.skillsOperationErrorPermission': 'Bu çalışma alanında bu beceriyi değiştirme izniniz yok. Beceri salt okunur olabilir veya başka birine ait olabilir.',
+  'settings.skillsOperationErrorWorkspaceContext': 'Bu istek için çalışma alanınız belirlenemedi. Sayfayı yeniden yükleyip tekrar deneyin.',
   'settings.designSystems': 'Tasarım sistemleri',
   'settings.designSystemsHint': 'Mevcut tasarım sistemlerini görün ve etkinleştirin',
   'settings.designSystemsInstalled': 'Yüklü',

@@ -4095,6 +4095,8 @@ export const ko: Dict = {
   'settings.skillsOperationErrorInternal': '서버에서 문제가 발생했습니다. 다시 시도하세요.',
   'settings.skillsOperationErrorNetwork': '서버에 연결할 수 없습니다. 연결을 확인한 뒤 다시 시도하세요.',
   'settings.skillsOperationErrorDetails': '오류 세부 정보',
+  'settings.skillsOperationErrorPermission': '이 워크스페이스에서 이 스킬을 변경할 권한이 없습니다. 읽기 전용이거나 다른 사람의 스킬일 수 있습니다.',
+  'settings.skillsOperationErrorWorkspaceContext': '이 요청의 워크스페이스를 확인할 수 없습니다. 페이지를 새로고침한 뒤 다시 시도하세요.',
   'settings.designSystems': '디자인 시스템',
   'settings.designSystemsHint': '사용 가능한 디자인 시스템을 탐색하고 전환하세요',
   'settings.designSystemsInstalled': '설치됨',

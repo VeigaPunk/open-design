@@ -4095,6 +4095,8 @@ export const uk: Dict = {
   'settings.skillsOperationErrorInternal': 'На сервері сталася помилка. Повторіть спробу.',
   'settings.skillsOperationErrorNetwork': 'Не вдалося зв’язатися з сервером. Перевірте з’єднання та повторіть спробу.',
   'settings.skillsOperationErrorDetails': 'Деталі помилки',
+  'settings.skillsOperationErrorPermission': 'У вас немає дозволу змінювати цю навичку в цьому робочому просторі. Можливо, вона доступна лише для читання або належить комусь іншому.',
+  'settings.skillsOperationErrorWorkspaceContext': 'Не вдалося визначити ваш робочий простір для цього запиту. Перезавантажте сторінку та повторіть спробу.',
   'settings.designSystems': 'Дизайн-системи',
   'settings.designSystemsHint': 'Переглядайте та вмикайте доступні дизайн-системи',
   'settings.designSystemsInstalled': 'Встановлено',

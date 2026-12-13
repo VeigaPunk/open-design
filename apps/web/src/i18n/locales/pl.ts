@@ -4095,6 +4095,8 @@ export const pl: Dict = {
   'settings.skillsOperationErrorInternal': 'Coś poszło nie tak na serwerze. Spróbuj ponownie.',
   'settings.skillsOperationErrorNetwork': 'Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.',
   'settings.skillsOperationErrorDetails': 'Szczegóły błędu',
+  'settings.skillsOperationErrorPermission': 'Nie masz uprawnień do zmiany tej umiejętności w tym obszarze roboczym. Może być tylko do odczytu lub należeć do kogoś innego.',
+  'settings.skillsOperationErrorWorkspaceContext': 'Nie udało się ustalić Twojego obszaru roboczego dla tego żądania. Odśwież stronę i spróbuj ponownie.',
   'settings.designSystems': 'Systemy projektowe',
   'settings.designSystemsHint': 'Przeglądaj i przełączaj dostępne systemy projektowe',
   'settings.designSystemsInstalled': 'Zainstalowane',

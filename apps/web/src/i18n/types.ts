@@ -787,6 +787,8 @@ export interface Dict {
   'settings.skillsOperationErrorInternal': string;
   'settings.skillsOperationErrorNetwork': string;
   'settings.skillsOperationErrorDetails': string;
+  'settings.skillsOperationErrorPermission': string;
+  'settings.skillsOperationErrorWorkspaceContext': string;
   'settings.designSystems': string;
   'settings.designSystemsHint': string;
   'settings.designSystemsInstalled': string;

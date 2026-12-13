@@ -4095,6 +4095,8 @@ export const id: Dict = {
   'settings.skillsOperationErrorInternal': 'Terjadi kesalahan pada server. Silakan coba lagi.',
   'settings.skillsOperationErrorNetwork': 'Tidak dapat menjangkau server. Periksa koneksi Anda, lalu coba lagi.',
   'settings.skillsOperationErrorDetails': 'Detail kesalahan',
+  'settings.skillsOperationErrorPermission': 'Anda tidak memiliki izin untuk mengubah skill ini di ruang kerja ini. Skill mungkin hanya-baca atau milik orang lain.',
+  'settings.skillsOperationErrorWorkspaceContext': 'Ruang kerja Anda tidak dapat dikenali untuk permintaan ini. Muat ulang halaman, lalu coba lagi.',
   'settings.designSystems': 'Sistem desain',
   'settings.designSystemsHint': 'Telusuri dan aktifkan sistem desain yang tersedia',
   'settings.designSystemsInstalled': 'Terpasang',
