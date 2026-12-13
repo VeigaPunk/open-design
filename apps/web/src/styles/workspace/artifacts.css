@@ -4052,6 +4052,13 @@ button.agent-group-rescan-btn:hover:not(:disabled) {
 .audio-card audio {
   width: 100%;
 }
+.media-load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
 .newproj-create {
   display: inline-flex;
   align-items: center;
