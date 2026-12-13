@@ -69,6 +69,19 @@ const DEFAULT_VELA_VIDEO_POLL_INTERVAL_MS = 5_000;
 const DEFAULT_VELA_VIDEO_TOTAL_TIMEOUT_MS = 15 * 60_000;
 const VELA_MAX_INPUT_IMAGES = 5;
 const VELA_VIDEO_RATIOS = new Set(['16:9', '9:16', '1:1']);
+/**
+ * Vela video models whose output carries generated audio even when the account
+ * catalogue does not publish an `audio` capability envelope for them.
+ *
+ * `vela video gen` always serialises `generate_audio`: CLI 0.1.8 sends
+ * `false` when `--generate-audio` is absent (no `omitempty` on the field) and
+ * 0.1.13 omits it. Magi-2 rejects an explicit `false` with
+ * `invalid_request`, so omitting the flag made every magi-2 submission fail
+ * before a task existed. Asking for audio is also what the model does on its
+ * own, so the flag states the truth instead of leaning on a server default the
+ * CLI cannot express.
+ */
+const VELA_AUDIO_VIDEO_MODELS: Record<string, true> = { 'magi-2': true };
 
 /** The installed local media runtime predates Vela's media command surface. */
 export const VELA_MEDIA_CLI_INCOMPATIBLE_CODE = 'MEDIA_CLI_INCOMPATIBLE';
@@ -745,7 +758,8 @@ export async function renderVelaVideo(
       ...(matchedResolution ? ['--resolution', matchedResolution] : []),
       ...(input.length == null ? [] : ['--duration', String(input.length)]),
       ...(firstFrame ? ['--first-frame', firstFrame.abs] : []),
-      ...references.flatMap((image) => ['--ref', image.abs]),
+      ...(references.flatMap((image) => ['--ref', image.abs])),
+      ...(modelEntry.hasAudio ? ['--generate-audio'] : []),
       '--no-wait',
       '--json',
     ];
@@ -973,7 +987,9 @@ function parseVelaMediaCatalogueResponse(stdout: string): VelaMediaCatalogueSnap
         && capabilities.max_input_images >= 0
           ? capabilities.max_input_images
           : null;
-      const hasAudio = capabilities != null && isRecord(capabilities.audio);
+      const hasAudio =
+        (capabilities != null && isRecord(capabilities.audio))
+        || VELA_AUDIO_VIDEO_MODELS[wire] === true;
 
       videoEntries.push({
         model: wire,
