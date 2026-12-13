@@ -326,6 +326,16 @@
   flex: 1 1 auto;
 }
 
+/* Daemon-supplied failure reason under the localized title; native loader
+   messages are long unbroken tokens, so let them wrap anywhere. */
+.bannerDetail {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .restartBtn {
   flex: 0 0 auto;
   display: inline-flex;

@@ -4011,12 +4011,13 @@ export function FileWorkspace({
     // Surface a toast when the daemon can't start one (e.g. node-pty not
     // compiled) instead of silently no-opping the launcher action.
     createTerminal: async () => {
-      const term = await createTerminal(projectId, undefined, workspaceContext);
-      if (!term) {
-        setLauncherToast({ message: t('workspace.terminalStartFailed'), tone: 'error' });
+      const { terminal, error } = await createTerminal(projectId, undefined, workspaceContext);
+      if (!terminal) {
+        const title = t('workspace.terminalStartFailed');
+        setLauncherToast({ message: error ? `${title}: ${error}` : title, tone: 'error' });
         return null;
       }
-      return term.id;
+      return terminal.id;
     },
   };
   // A read-only viewer gets no launcher edit actions (new file, import, etc.).
