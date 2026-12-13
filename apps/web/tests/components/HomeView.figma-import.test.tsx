@@ -60,7 +60,7 @@ vi.mock('../../src/providers/registry', async (importOriginal) => {
 
 import type { Conversation, Project, WorkspaceCollabContext } from '@open-design/contracts';
 import { HomeView } from '../../src/components/HomeView';
-import { I18nProvider } from '../../src/i18n';
+import { I18nProvider, type Locale } from '../../src/i18n';
 import { writeHomeGuideStage } from '../../src/components/home-hero/firstRunGuide';
 import { createProject, deleteProject, getProject, listConversations, patchProject } from '../../src/state/projects';
 import { fetchProjectFiles, importProjectFigma } from '../../src/providers/registry';
@@ -98,7 +98,7 @@ function projectFixture(overrides: Partial<Project> = {}): Project {
   };
 }
 
-function renderHome() {
+function renderHome(locale: Locale = 'en') {
   writeHomeGuideStage('done');
   vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
     if (url === '/api/plugins') {
@@ -110,7 +110,7 @@ function renderHome() {
     throw new Error(`unexpected fetch ${url}`);
   }));
   return render(
-    <I18nProvider initial="en">
+    <I18nProvider initial={locale}>
       <HomeView
         projects={[]}
         variant="page"
@@ -127,12 +127,16 @@ async function openFigmaModal(): Promise<HTMLElement> {
   return screen.findByRole('dialog', { name: 'Import from Figma' });
 }
 
-function attachFigAndSubmit(dialog: HTMLElement) {
+function attachFigFile(dialog: HTMLElement) {
   const input = dialog.querySelector('input[type="file"]');
   if (!(input instanceof HTMLInputElement)) throw new Error('expected the .fig file input');
   fireEvent.change(input, {
     target: { files: [new File(['fig'], 'product.fig', { type: 'application/octet-stream' })] },
   });
+}
+
+function attachFigAndSubmit(dialog: HTMLElement) {
+  attachFigFile(dialog);
   fireEvent.click(screen.getByRole('button', { name: 'Import & build' }));
 }
 
@@ -188,6 +192,18 @@ describe('HomeView Figma import failure handling', () => {
 
     await waitFor(() => expect(onOpenProject).toHaveBeenCalledWith('project-url'));
     expect(screen.queryByText(/Could not start the Figma import/)).toBeNull();
+  });
+
+  it('names a project created for a new import in the active UI language', async () => {
+    renderHome('ja');
+    fireEvent.click(screen.getByTestId('home-hero-plus-trigger'));
+    fireEvent.click(await screen.findByTestId('composer-plus-figma'));
+    const dialog = await screen.findByRole('dialog', { name: 'Figma からインポート' });
+    attachFigFile(dialog);
+    fireEvent.click(screen.getByRole('button', { name: 'インポートしてビルド' }));
+
+    await waitFor(() => expect(createProject).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(createProject).mock.calls[0]?.[0]).toMatchObject({ name: 'Figma からインポート' });
   });
 
   it('keeps the created project after a failed .fig decode without background reads or deletion', async () => {
