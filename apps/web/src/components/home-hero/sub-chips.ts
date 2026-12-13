@@ -111,28 +111,35 @@ export function isSubChipParent(chipId: string | null): chipId is SubChipParentI
 }
 
 /**
- * Retired first-level chip ids and the Prototype scene each one became.
+ * Chip-intent aliases that resolve to a Prototype scene.
  *
- * `mobile` and `wireframe` were top-level Home task types until the creation
- * hierarchy moved them under Prototype; they are scenes now and carry no chip
- * id of their own. The two strings survive here for one reason only: they are
- * already sitting in users' persisted composer drafts and in queued
- * cross-surface intents. Nothing new belongs in this table — a scene that never
- * shipped as a chip has no legacy id to fold.
+ * Two sources feed this table, and only these two:
+ *  - `mobile` and `wireframe` were top-level Home task types until the
+ *    creation hierarchy moved them under Prototype. They still sit in users'
+ *    persisted composer drafts and in queued cross-surface intents.
+ *  - `/start/:surface` deep links address a Prototype scene through the same
+ *    one-shot chip-intent channel, which only carries a string. The scene's
+ *    own slug is the alias (e.g. `business-dashboards`); it is not a chip id
+ *    and `findChip` never sees it.
+ *
+ * Nothing else belongs here: a scene that never had a chip id and no deep
+ * link names it has no alias to fold.
  */
 const LEGACY_TASK_TYPE_CHIP_SCENE_SLUGS: Readonly<Record<string, string>> = {
   mobile: 'mobile',
   wireframe: 'wireframe',
+  'business-dashboards': 'business-dashboards',
 };
 
 /**
- * The Prototype scene a retired top-level chip id became, or `null` for every
- * live chip id.
+ * The Prototype scene a chip-intent alias names, or `null` for every live chip
+ * id.
  *
  * Applied wherever a chip id arrives from outside the live catalog — a
- * persisted draft, a queued intent, the placeholder-carousel table — so those
- * ids are folded onto `prototype` + scene BEFORE anything tries to look them up
- * in `HOME_HERO_CHIPS`, where they no longer exist.
+ * persisted draft, a queued intent, a `/start/:surface` deep link, the
+ * placeholder-carousel table — so those strings are folded onto `prototype` +
+ * scene BEFORE anything tries to look them up in `HOME_HERO_CHIPS`, where they
+ * no longer exist.
  */
 export function legacyPrototypeSceneForChipId(chipId: string | null): HomeHeroSubChip | null {
   if (!chipId) return null;

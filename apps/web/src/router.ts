@@ -6,6 +6,11 @@
 import { useSyncExternalStore } from 'react';
 import { navigationTiming, navigationPage, observeNavigation } from './observability/navigation-timing';
 import { LIBRARY_UI_VISIBLE } from './features/libraryUi';
+import {
+  buildSurfaceStartPath,
+  parseSurfaceStartRequest,
+  type SurfaceStartIntent,
+} from './surface-catalog';
 
 // Entry-shell sub-views. The home/project landing renders one of three
 // columns and each sub-view now owns a top-level path so the browser
@@ -47,6 +52,13 @@ export type Route =
        * select a specific brand without leaving the tab.
        */
       brandId?: string;
+      /**
+       * Deep link into an existing Home create intent or discovery
+       * collection (`/start/:surface`). Kept on the home route so the entry
+       * shell still owns the destination; App resolves the descriptor into a
+       * one-shot chip intent or collection filter. No new ProjectKind.
+       */
+      start?: SurfaceStartIntent;
     }
   | { kind: 'design-system-create' }
   | { kind: 'design-system-detail'; designSystemId: string }
@@ -73,9 +85,33 @@ export type Route =
   // Community template gallery — browse and remix shared design templates.
   | { kind: 'community' };
 
-export function parseRoute(pathname: string): Route {
-  const parts = pathname.replace(/\/+$/, '').split('/').filter(Boolean);
+export function parseRoute(pathname: string, search = ''): Route {
+  const queryIndex = pathname.indexOf('?');
+  const path = queryIndex === -1 ? pathname : pathname.slice(0, queryIndex);
+  const inlineSearch = queryIndex === -1 ? '' : pathname.slice(queryIndex + 1);
+  const effectiveSearch = inlineSearch || search;
+  const parts = path.replace(/\/+$/, '').split('/').filter(Boolean);
   if (parts.length === 0) return { kind: 'home', view: 'home' };
+  if (parts[0] === 'start') {
+    // Marketing surfaces deep-link here. Unknown surfaces fall through to the
+    // plain Home route; App also normalizes the stale `/start/...` pathname
+    // away so the browser URL never lies about where the user is.
+    // A malformed percent-encoded segment (`/start/%E0`) must degrade to Home
+    // like any other unknown surface: parseRoute runs during render, so a throw
+    // here would blank the app instead of falling back.
+    let surfaceSegment: string | null = null;
+    if (parts[1]) {
+      try {
+        surfaceSegment = decodeURIComponent(parts[1]);
+      } catch {
+        surfaceSegment = null;
+      }
+    }
+    const start = surfaceSegment
+      ? parseSurfaceStartRequest(surfaceSegment, effectiveSearch)
+      : null;
+    return start ? { kind: 'home', view: 'home', start } : { kind: 'home', view: 'home' };
+  }
   if (parts[0] === 'onboarding') {
     return { kind: 'home', view: 'onboarding' };
   }
@@ -177,6 +213,7 @@ export function parseRoute(pathname: string): Route {
 
 export function buildPath(route: Route): string {
   if (route.kind === 'home') {
+    if (route.start) return buildSurfaceStartPath(route.start);
     if (route.view === 'onboarding') return '/onboarding';
     if (route.view === 'projects') return '/projects';
     if (route.view === 'tasks') return '/automations';
@@ -246,6 +283,7 @@ let guardedNavigationSequence = 0;
 
 interface AcceptedHistoryLocation {
   pathname: string;
+  search: string;
   index: number;
 }
 
@@ -303,14 +341,20 @@ function readHistoryIndex(): number {
 }
 
 function readHistoryLocation(): AcceptedHistoryLocation {
-  return { pathname: window.location.pathname, index: readHistoryIndex() };
+  return {
+    pathname: window.location.pathname,
+    search: window.location.search,
+    index: readHistoryIndex(),
+  };
 }
 
 function isSameHistoryLocation(
   left: AcceptedHistoryLocation | null,
   right: AcceptedHistoryLocation,
 ): boolean {
-  return left?.pathname === right.pathname && left.index === right.index;
+  return left?.pathname === right.pathname
+    && left.search === right.search
+    && left.index === right.index;
 }
 
 function repairHistoryTraversal(
@@ -336,7 +380,7 @@ function repairHistoryTraversal(
 
   // A foreign/deep-link entry may not carry a distinct odIndex. Preserve the
   // accepted route without recursively dispatching another popstate.
-  window.history.pushState({ odIndex: previous.index }, '', previous.pathname);
+  window.history.pushState({ odIndex: previous.index }, '', `${previous.pathname}${previous.search}`);
   acceptedHistoryLocation = previous;
 }
 
@@ -372,6 +416,7 @@ function handlePopstate(): void {
   if (
     pendingHistoryRepair
     && pendingHistoryRepair.pathname === target.pathname
+    && pendingHistoryRepair.search === target.search
     && pendingHistoryRepair.index === target.index
   ) {
     acceptedHistoryLocation = pendingHistoryRepair;
@@ -391,8 +436,11 @@ function handlePopstate(): void {
     && approvedTraversal.sequence === guardedNavigationSequence
     && approvedTraversal.expectedIndex === target.index
   ) {
-    const source = parseRoute(acceptedHistoryLocation?.pathname ?? target.pathname);
-    const destination = parseRoute(target.pathname);
+    const source = parseRoute(
+      acceptedHistoryLocation?.pathname ?? target.pathname,
+      acceptedHistoryLocation?.search ?? target.search,
+    );
+    const destination = parseRoute(target.pathname, target.search);
     if (destination.kind !== 'project' && navigationPage(source) !== navigationPage(destination)) {
       observeNavigation(() => { const id = navigationTiming.beginPage(source, destination, approvedTraversal.timingOrigin); navigationTiming.commit(id); });
     }
@@ -402,8 +450,8 @@ function handlePopstate(): void {
   }
 
   const previous = acceptedHistoryLocation ?? target;
-  const sourceRoute = parseRoute(previous.pathname);
-  const targetRoute = parseRoute(target.pathname);
+  const sourceRoute = parseRoute(previous.pathname, previous.search);
+  const targetRoute = parseRoute(target.pathname, target.search);
   const timingId = observeNavigation(() => targetRoute.kind !== 'project' && navigationPage(sourceRoute) !== navigationPage(targetRoute)
     ? navigationTiming.beginPage(sourceRoute, targetRoute) : null);
   const commitTiming = () => { if (timingId) observeNavigation(() => navigationTiming.commit(timingId)); };
@@ -440,7 +488,10 @@ interface NavigationOptions {
 
 function commitNavigation(route: Route, opts: NavigationOptions = {}): void {
   const target = buildPath(route);
-  if (target === window.location.pathname) { observeNavigation(() => opts.onCancel?.('same_route')); return; }
+  if (target === `${window.location.pathname}${window.location.search}`) {
+    observeNavigation(() => opts.onCancel?.('same_route'));
+    return;
+  }
   const index = readHistoryIndex();
   // `replace` keeps the current depth (it swaps the entry in place); a push
   // adds one level so the entry we are leaving becomes the "previous layer".
@@ -493,6 +544,7 @@ export function goBack(fallback: Route): void {
 }
 
 let cachedPathname: string | null = null;
+let cachedSearch: string | null = null;
 let cachedRoute: Route | null = null;
 
 function getRouteSnapshot(): Route {
@@ -500,9 +552,11 @@ function getRouteSnapshot(): Route {
   // resolves. Keep render-time reads on the last accepted route until the
   // coordinator explicitly publishes the traversal.
   const pathname = acceptedHistoryLocation?.pathname ?? window.location.pathname;
-  if (cachedPathname !== pathname || cachedRoute === null) {
+  const search = acceptedHistoryLocation?.search ?? window.location.search;
+  if (cachedPathname !== pathname || cachedSearch !== search || cachedRoute === null) {
     cachedPathname = pathname;
-    cachedRoute = parseRoute(pathname);
+    cachedSearch = search;
+    cachedRoute = parseRoute(pathname, search);
   }
   return cachedRoute;
 }
