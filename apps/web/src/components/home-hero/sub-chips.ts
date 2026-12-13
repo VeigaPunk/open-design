@@ -9,7 +9,7 @@
 // visible even when the installed plugin catalog has no matching example.
 // Deck continues to use the dynamic Community facet taxonomy.
 
-import type { InstalledPluginRecord, ProjectMetadata } from '@open-design/contracts';
+import type { InstalledPluginRecord, ProjectMetadata, SkillSummary } from '@open-design/contracts';
 import type { IconName } from '../Icon';
 import type { HomeHeroChip } from './chips';
 import {
@@ -203,6 +203,77 @@ export function filterPluginsBySubChip(
   return plugins.filter((plugin) =>
     extractSubcategories(plugin, parent).includes(subcategorySlug),
   );
+}
+
+// ---------------------------------------------------------------------------
+// New-project "Start from" templates
+// ---------------------------------------------------------------------------
+
+export type StartTemplateScenario = 'prototype' | 'deck' | 'live-artifact';
+export type StartTemplateFidelity = NonNullable<ProjectMetadata['fidelity']>;
+
+// A live artifact template is a Prototype-mode product whose refreshable /
+// data-backed nature is what makes it live: either the catalogue declares a
+// live scenario, or its name carries the `live` token (`live-dashboard`,
+// `flowai-live-dashboard-template`). Static dashboards keep their
+// `business-dashboards` scene and stay on the prototype rail.
+const LIVE_SCENARIO_PREFIX = 'live';
+const LIVE_NAME_TOKEN = /(^|[-_\s])live([-_\s]|$)/i;
+
+export function isLiveArtifactStartTemplate(
+  template: Pick<SkillSummary, 'id' | 'name' | 'mode' | 'scenario'>,
+): boolean {
+  if (template.mode !== 'prototype') return false;
+  const scenario = (template.scenario ?? '').trim().toLowerCase();
+  if (
+    scenario === LIVE_SCENARIO_PREFIX
+    || scenario.startsWith(`${LIVE_SCENARIO_PREFIX}-`)
+  ) {
+    return true;
+  }
+  return LIVE_NAME_TOKEN.test(`${template.id} ${template.name}`);
+}
+
+export function matchesStartTemplateFidelity(
+  template: Pick<SkillSummary, 'fidelity'>,
+  fidelity: StartTemplateFidelity,
+): boolean {
+  // Unlabelled templates are the high-fidelity default (the daemon collapses
+  // `fidelity: high` to null, see `normalizeFidelity`), so only an explicit
+  // wireframe template is excluded from the high-fidelity rail. Picking
+  // wireframe must never offer high-fidelity seeds.
+  return fidelity === 'wireframe'
+    ? template.fidelity === 'wireframe'
+    : template.fidelity !== 'wireframe';
+}
+
+/**
+ * The design templates a New Project scenario tab may offer in "Start from".
+ *
+ * - `prototype` is fidelity-scoped AND excludes live-artifact templates, so a
+ *   static dashboard and a data-backed live dashboard never masquerade as the
+ *   same seed.
+ * - `live-artifact` owns exactly those live templates.
+ * - `deck` is unchanged: decks have no fidelity metadata to filter on.
+ */
+export function filterStartTemplates<
+  T extends Pick<
+    SkillSummary,
+    'id' | 'name' | 'mode' | 'fidelity' | 'scenario' | 'aggregatesExamples'
+  >,
+>(
+  templates: readonly T[],
+  scenario: StartTemplateScenario,
+  fidelity: StartTemplateFidelity = 'high-fidelity',
+): T[] {
+  return templates.filter((template) => {
+    if (template.aggregatesExamples) return false;
+    if (scenario === 'deck') return template.mode === 'deck';
+    if (scenario === 'live-artifact') return isLiveArtifactStartTemplate(template);
+    return template.mode === 'prototype'
+      && !isLiveArtifactStartTemplate(template)
+      && matchesStartTemplateFidelity(template, fidelity);
+  });
 }
 
 export { PARENT_IDS };
