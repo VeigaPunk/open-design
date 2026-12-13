@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { generateMedia } from '../../src/media/index.js';
+import { generateMedia, mediaOutputWriteTestHooks } from '../../src/media/index.js';
 
 // `bfl` has no renderer wired up, so (provider, surface) falls through to the
 // stub — the cheapest deterministic path through the dispatcher.
@@ -55,6 +55,7 @@ describe('media output resolves as a project-relative path', () => {
 
   afterEach(async () => {
     vi.unstubAllGlobals();
+    mediaOutputWriteTestHooks.beforeWrite = null;
     if (originalAllowStubs == null) delete process.env.OD_MEDIA_ALLOW_STUBS;
     else process.env.OD_MEDIA_ALLOW_STUBS = originalAllowStubs;
     if (originalImageRouterKey == null) delete process.env.OD_IMAGEROUTER_API_KEY;
@@ -389,5 +390,27 @@ describe('media output resolves as a project-relative path', () => {
 
     expect(await listProjectFiles()).toEqual([]);
     await expect(stat(path.join(projectDir, 'assets'))).rejects.toThrow();
+  });
+
+  it('refuses a symlink swapped in between the target check and the write', async () => {
+    // The target did not exist at check time, so the write is exclusive: a
+    // link appearing in the window must make it fail, never be followed.
+    const outside = path.join(root, 'outside');
+    await mkdir(outside, { recursive: true });
+    mediaOutputWriteTestHooks.beforeWrite = async (writeTarget) => {
+      await symlink(path.join(outside, 'evil.png'), writeTarget);
+    };
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'hero.png',
+    })).rejects.toThrow();
+
+    expect(await readdir(outside)).toEqual([]);
+    await expect(stat(path.join(outside, 'evil.png'))).rejects.toThrow();
   });
 });
