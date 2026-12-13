@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [Fixed] Deck preview zoom now scales the slide canvas itself and survives entering manual edit and the rail thumbnails, instead of snapping back to 100% while the toolbar still reports the zoom.
 - [Fixed] Starting a run with a `projectId` that has no project row now answers `404 PROJECT_NOT_FOUND` before a working directory is created or an agent is spawned, instead of leaving an invisible project directory behind.
 - [Fixed] `custom-image` providers pointed at Alibaba Cloud Model Studio now send reference-image requests to `/images/generations`, so image-to-image generation no longer fails on the body-less 404 from the unpublished `/images/edits` route, and an empty error body now names the missing route.
+- [Fixed] The terminal works on Linux source installs: `pnpm install` now builds node-pty's native module instead of skipping its build script, so opening a terminal no longer fails with "Failed to load native module".
+- [Fixed] The Projects collection filter, the Examples collection label and its HTML Anything option, and the HyperFrames / HTML video gallery tags are translated in every supported locale instead of appearing in English.
+- [Fixed] The waitlist page template keeps `form_endpoint` required: a blank endpoint is a fail-closed guard that shows a readable error on submit, never a supported static-preview mode.
 
 ## [0.9.0] - 2026-05-29
 
