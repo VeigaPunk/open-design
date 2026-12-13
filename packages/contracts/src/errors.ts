@@ -148,6 +148,16 @@ export const API_ERROR_CODES = [
   'WORKSPACE_AUTHORITY_UNAVAILABLE',
   'WORKSPACE_RESOURCE_FROZEN',
   'WORKSPACE_RESOURCE_DELETED',
+  // Workspace-bound resource mutation refusals (skill import/save/delete and
+  // the shared workspace resource gate). REQUIRED: the resource carries a
+  // Workspace binding but the request named no Workspace. MANAGE_DENIED: a
+  // read-only Team mirror. SKILL_PERMISSION_DENIED: the gate's per-resource
+  // `WORKSPACE_<TYPE>_PERMISSION_DENIED` for skills. RESOURCE_ID_CONFLICT: the
+  // id already belongs to another member's Personal resource.
+  'WORKSPACE_CONTEXT_REQUIRED',
+  'WORKSPACE_RESOURCE_MANAGE_DENIED',
+  'WORKSPACE_SKILL_PERMISSION_DENIED',
+  'WORKSPACE_RESOURCE_ID_CONFLICT',
   // Moving a project into the team space was refused because the team hub
   // already registers the project under a DIFFERENT member's ownership
   // (vela `team_project_owner_conflict`). This is a permanent ownership

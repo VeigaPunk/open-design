@@ -774,6 +774,72 @@ describe('SkillsSection', () => {
       expect(errorBox.querySelector('details')?.textContent).toContain(error.message);
     }
 
+    async function expectCreateError(
+      error: { status: number; code: string; message: string },
+      key: keyof typeof en,
+    ) {
+      renderSkillsSection([], { locale, importError: error });
+      fireEvent.click(await screen.findByTestId('skills-new'));
+      const form = await screen.findByTestId('skills-create-form');
+      fireEvent.change(within(form).getByPlaceholderText('my-skill'), {
+        target: { value: 'New skill' },
+      });
+      fireEvent.change(within(form).getAllByRole('textbox').at(-1)!, {
+        target: { value: '# New skill\n\nDo the thing.' },
+      });
+      fireEvent.click(within(form).getByTestId('skills-save'));
+      const errorBox = await waitFor(() => {
+        const box = form.querySelector('.library-import-error');
+        expect(box).toBeTruthy();
+        return box as HTMLElement;
+      });
+      expect(errorBox.textContent).toContain(dict[key]);
+      expect(errorBox.querySelector('details')?.textContent).toContain(error.message);
+    }
+
+    // Create and delete bound the daemon code to the shared contract list
+    // before the UI sees it, so these workspace codes must be contract codes
+    // or the user is left with the daemon English.
+    it('localizes workspace refusals the delete route answers with', async () => {
+      await expectDeleteAlert(
+        {
+          status: 403,
+          code: 'WORKSPACE_RESOURCE_MANAGE_DENIED',
+          message: 'Team Skill mirrors are read-only',
+        },
+        'settings.skillsOperationErrorPermission',
+      );
+      cleanup();
+      await expectDeleteAlert(
+        {
+          status: 403,
+          code: 'WORKSPACE_SKILL_PERMISSION_DENIED',
+          message: 'workspace skill mutation is not allowed',
+        },
+        'settings.skillsOperationErrorPermission',
+      );
+      cleanup();
+      await expectDeleteAlert(
+        {
+          status: 400,
+          code: 'WORKSPACE_CONTEXT_REQUIRED',
+          message: 'an explicit workspace context is required',
+        },
+        'settings.skillsOperationErrorWorkspaceContext',
+      );
+    });
+
+    it('localizes a Personal skill id owned by another member on create', async () => {
+      await expectCreateError(
+        {
+          status: 409,
+          code: 'WORKSPACE_RESOURCE_ID_CONFLICT',
+          message: 'a Personal skill with this id belongs to another workspace member',
+        },
+        'settings.skillsOperationErrorConflict',
+      );
+    });
+
     it('localizes a permission refusal on delete and on save', async () => {
       await expectDeleteAlert(
         { status: 403, code: 'FORBIDDEN', message: 'local origin required' },

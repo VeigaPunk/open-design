@@ -11,6 +11,19 @@ describe('shared API error codes', () => {
     ]));
   });
 
+  it('exposes every workspace refusal the skill mutation routes answer with', () => {
+    // Clients bound daemon codes to this list before localizing them; a code
+    // the daemon emits but this list lacks reaches the user as raw English.
+    expect(API_ERROR_CODES).toEqual(expect.arrayContaining([
+      'FORBIDDEN',
+      'WORKSPACE_CONTEXT_INCOMPLETE',
+      'WORKSPACE_CONTEXT_REQUIRED',
+      'WORKSPACE_RESOURCE_MANAGE_DENIED',
+      'WORKSPACE_SKILL_PERMISSION_DENIED',
+      'WORKSPACE_RESOURCE_ID_CONFLICT',
+    ]));
+  });
+
   it('exposes AGENT_RUNTIME_DEF_INVALID for runtime-def validation failures', () => {
     // Chat-run startup emits this code through the shared SSE/status error
     // envelopes when a checked-in runtime def is invalid. Keeping the
