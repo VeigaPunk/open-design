@@ -358,6 +358,8 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
     });
   }, [skills, modeFilter, sourceFilter, categoryFilter, searchQuery, locale]);
 
+  const derivedExampleIds = useMemo(() => derivedExampleSkillIds(skills), [skills]);
+
   const ensureBody = useCallback(
     async (id: string) => {
       if (workspaceWriteBlocked) return undefined;
@@ -769,6 +771,7 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
               <SkillRow
                 key={skill.id}
                 skill={skill}
+                derivedExample={derivedExampleIds.has(skill.id)}
                 enabled={enabled}
                 expanded={isExpanded}
                 editing={isEditing}
@@ -803,6 +806,7 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
 
 interface SkillRowProps {
   skill: SkillSummary;
+  derivedExample: boolean;
   enabled: boolean;
   expanded: boolean;
   editing: boolean;
@@ -830,6 +834,7 @@ interface SkillRowProps {
 
 function SkillRow({
   skill,
+  derivedExample,
   enabled,
   expanded,
   editing,
@@ -859,7 +864,7 @@ function SkillRow({
   const summaryName = localizeSkillName(locale, skill) || skill.id;
   const summaryDescription = localizeSkillDescription(locale, skill);
   const isTeamMirror = skill.teamSynced === true;
-  const canDelete = getSkillSource(skill) === 'user' && !isTeamMirror;
+  const canDelete = getSkillSource(skill) === 'user' && !isTeamMirror && !derivedExample;
   // Editing a built-in skill does not modify it in place — it writes a
   // user-owned shadow copy. Frame the affordance as creating a user override
   // so the built-in → user transition is not a surprise.
@@ -1213,4 +1218,24 @@ export function humanizeCategory(slug: string): string {
         : word.charAt(0).toUpperCase() + word.slice(1),
     )
     .join(' ');
+}
+
+// Example rows (`<parent>:<example>`, one per `examples/*.html`) live in
+// their parent's directory and the daemon refuses to uninstall them. The
+// summary carries no parent link, so a row counts as an example only when a
+// listed skill of the same source aggregates examples and its id is the
+// row's `<id>:` prefix; a colon-named skill without such a parent keeps
+// Delete.
+function derivedExampleSkillIds(skills: SkillSummary[]): Set<string> {
+  const parents = skills.filter((s) => s.aggregatesExamples);
+  const ids = new Set<string>();
+  if (parents.length === 0) return ids;
+  for (const skill of skills) {
+    if (skill.aggregatesExamples) continue;
+    const source = getSkillSource(skill);
+    if (parents.some((p) => getSkillSource(p) === source && skill.id.startsWith(`${p.id}:`))) {
+      ids.add(skill.id);
+    }
+  }
+  return ids;
 }
