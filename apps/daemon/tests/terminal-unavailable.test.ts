@@ -75,7 +75,7 @@ describe('terminal create when the native PTY helper is unavailable', () => {
     expect(body.error.message).toContain(
       "Failed to load native module: pty.node, checked: build/Release, build/Debug, prebuilds/linux-x64",
     );
-    expect(body.error.message).toContain('pnpm rebuild node-pty');
+    expect(body.error.message).toContain('pnpm -r rebuild node-pty');
     expect(body.error.message).not.toContain('Require stack');
     expect(body.error.message).not.toContain('/home/someone');
     expect(body.error.details).toMatchObject({

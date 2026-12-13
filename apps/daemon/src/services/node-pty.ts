@@ -7,13 +7,16 @@ import type * as NodePty from 'node-pty';
 const NODE_PTY_UNAVAILABLE_CODE = 'NODE_PTY_UNAVAILABLE';
 
 /**
- * What an operator does about a missing/uncompiled node-pty addon. Source
- * installs on Linux have no published prebuild, so pnpm must be allowed to run
- * node-pty's install script (`onlyBuiltDependencies`) and compile it.
+ * What an operator does about a missing/uncompiled node-pty addon. node-pty
+ * publishes no Linux prebuild, so a source install has to compile it, and pnpm
+ * only runs node-pty's build script when the root package.json lists it in
+ * `pnpm.onlyBuiltDependencies`. node-pty is a dependency of the daemon package,
+ * not of the workspace root, so the rebuild has to be recursive.
  */
 export const NODE_PTY_REMEDY =
-  'Rebuild the native addon for this Node.js with `pnpm rebuild node-pty` in the Open Design checkout '
-  + '(pnpm must be allowed to run node-pty\'s build script), or reinstall the packaged app.';
+  'In a source checkout, make sure `node-pty` is listed in `pnpm.onlyBuiltDependencies` in the root '
+  + 'package.json, then run `pnpm -r rebuild node-pty` (Linux needs a C/C++ toolchain); '
+  + 'for the packaged app, reinstall it.';
 
 export class NodePtyUnavailableError extends Error {
   readonly code = NODE_PTY_UNAVAILABLE_CODE;

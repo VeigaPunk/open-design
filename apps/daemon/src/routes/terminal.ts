@@ -75,7 +75,7 @@ export function registerTerminalRoutes(app: Express, ctx: RegisterTerminalRoutes
     } catch (err: unknown) {
       // The most common failure is a missing/uncompiled node-pty native
       // addon: answer with the loader's own reason plus the rebuild remedy so
-      // the web toast and `od shell` can tell the operator what to do.
+      // the caller can tell the operator what to do.
       if (isNodePtyUnavailableError(err)) {
         return sendApiError(res, 500, 'TERMINAL_SPAWN_FAILED', `${err.message}. ${NODE_PTY_REMEDY}`, {
           details: { reason: err.code, cause: err.reason, remedy: NODE_PTY_REMEDY },
