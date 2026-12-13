@@ -439,9 +439,9 @@ export function ExamplesTab({ skills: rawSkills, onUsePrompt }: Props) {
           <div
             className="examples-filter-row"
             role="tablist"
-            aria-label="Collection"
+            aria-label={t('examples.collectionLabel')}
           >
-            <span className="examples-filter-label">Collection</span>
+            <span className="examples-filter-label">{t('examples.collectionLabel')}</span>
             <button
               type="button"
               role="tab"
@@ -460,7 +460,7 @@ export function ExamplesTab({ skills: rawSkills, onUsePrompt }: Props) {
               data-testid="examples-collection-html-anything"
               onClick={() => setCollectionFilter('html-anything')}
             >
-              {SURFACE_COLLECTIONS['html-anything'].label}
+              {t(SURFACE_COLLECTIONS['html-anything'].labelKey)}
               <span className="filter-pill-count">{collectionCount}</span>
             </button>
           </div>
@@ -829,8 +829,8 @@ function tagForSkill(skill: SkillSummary, t: TranslateFn): string {
     // not a generic generative-video prompt. The gallery label keeps them
     // distinct from the Video surface pill and the tagVideo copy.
     return `${skill.id} ${skill.name}`.toLowerCase().includes('hyperframes')
-      ? 'HyperFrames'
-      : 'HTML video';
+      ? t('examples.tagHyperframes')
+      : t('examples.tagHtmlVideo');
   }
   if (skill.mode === 'video' || skill.surface === 'video') return t('examples.tagVideo');
   if (skill.mode === 'audio' || skill.surface === 'audio') return t('examples.tagAudio');

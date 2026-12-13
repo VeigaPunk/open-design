@@ -17,6 +17,8 @@
 // Unknown surfaces resolve to `null`; the router falls back to Home so a
 // stale marketing link can never strand the user on a broken route.
 
+import type { Dict } from './i18n/types';
+
 export type SurfaceId =
   | 'prototype'
   | 'dashboard'
@@ -401,11 +403,11 @@ const HTML_ANYTHING_UPSTREAM_REPO = 'nexu-io/html-anything';
 const HTML_VIDEO_UPSTREAM_REPO = 'nexu-io/html-video';
 
 export const SURFACE_COLLECTIONS: Readonly<
-  Record<SurfaceCollectionId, { id: SurfaceCollectionId; label: string }>
+  Record<SurfaceCollectionId, { id: SurfaceCollectionId; labelKey: keyof Dict }>
 > = {
   'html-anything': {
     id: 'html-anything',
-    label: 'HTML Anything',
+    labelKey: 'examples.collectionHtmlAnything',
   },
 };
 

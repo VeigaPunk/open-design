@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DesignsTab } from '../../src/components/DesignsTab';
+import { I18nProvider } from '../../src/i18n';
 import { requestSurfaceCollection } from '../../src/surface-catalog';
 import type { Project, SkillSummary } from '../../src/types';
 
@@ -119,8 +120,8 @@ const plainPrototype: Project = {
 const skills = [htmlAnythingSkill, plainVideoSkill, plainPrototypeSkill];
 const projects = [htmlAnythingDeck, htmlVideoProject, hyperframesProject, plainPrototype];
 
-function renderDesigns() {
-  return render(
+function renderDesigns(locale?: 'de') {
+  const tab = (
     <DesignsTab
       projects={projects}
       skills={skills}
@@ -130,8 +131,9 @@ function renderDesigns() {
       onDelete={vi.fn()}
       onRename={vi.fn()}
       isActive={false}
-    />,
+    />
   );
+  return render(locale ? <I18nProvider initial={locale}>{tab}</I18nProvider> : tab);
 }
 
 beforeAll(() => {
@@ -197,5 +199,15 @@ describe('DesignsTab discovery collections', () => {
     const hyperframesCard = screen.getByText('HyperFrames project').closest('.design-card') as HTMLElement;
     expect(within(hyperframesCard).getByText('HyperFrames')).toBeTruthy();
     expect(within(hyperframesCard).queryByText('Media')).toBeNull();
+  });
+
+  it('localizes the collection group name', () => {
+    renderDesigns('de');
+
+    const group = screen.getByRole('group', { name: 'Sammlungen' });
+    expect(within(group).getByTestId('designs-collection-html-anything').textContent).toContain(
+      'HTML Anything',
+    );
+    expect(screen.queryByRole('group', { name: 'Collections' })).toBeNull();
   });
 });
