@@ -325,8 +325,8 @@ describe('media output resolves as a project-relative path', () => {
   it('refuses to write through a pre-existing symlink at the output path', async () => {
     // A DANGLING link at the target is invisible to the symlink-aware boundary:
     // realpath() fails with ENOENT, so the longest-existing-prefix fallback
-    // re-appends the final segment and the string check passes. writeFile()
-    // then follows the link and materializes the file outside the project.
+    // re-appends the final segment and the string check passes. Following it
+    // would materialize the file outside the project, so escapes are refused.
     const outside = path.join(root, 'outside');
     await mkdir(outside, { recursive: true });
     await mkdir(projectDir, { recursive: true });
@@ -343,6 +343,28 @@ describe('media output resolves as a project-relative path', () => {
 
     expect(await readdir(outside)).toEqual([]);
     await expect(stat(path.join(outside, 'evil.png'))).rejects.toThrow();
+  });
+
+  it('follows a dangling output symlink that resolves inside the project', async () => {
+    // A legitimate layout: `hero.png` links to a shot that does not exist yet.
+    // The link is invisible to realpath(), so it must be followed by hand and
+    // the bytes must land at the link target.
+    await mkdir(path.join(projectDir, 'shots'), { recursive: true });
+    await symlink('shots/0004.png', path.join(projectDir, 'hero.png'));
+
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      ...STUB_IMAGE,
+      prompt: 'a hero image',
+      output: 'hero.png',
+    });
+
+    expect(result.name).toBe('hero.png');
+    const written = await stat(path.join(projectDir, 'shots', '0004.png'));
+    expect(written.isFile()).toBe(true);
+    expect(result.size).toBe(written.size);
   });
 
   it('creates the output directory only once the provider returned bytes', async () => {

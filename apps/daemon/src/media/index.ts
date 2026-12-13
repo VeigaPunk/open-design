@@ -52,7 +52,7 @@ import { injectMotionSourcePlayer, isMotionVideoComposition, markMotionFrameRend
 // so the CLI can exit non-zero and the agent can't silently narrate the
 // placeholder as the final result.
 
-import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { execFile as execFileCb, spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -209,6 +209,9 @@ const DEFAULT_OUTPUT_BY_SURFACE = {
 
 const SURFACES = new Set(['image', 'video', 'audio']);
 const AUDIO_KINDS = new Set(['music', 'speech', 'sfx']);
+// Enough hops for any hand-written layout, few enough to reject a symlink
+// cycle with a clear message instead of looping.
+const MEDIA_OUTPUT_MAX_SYMLINK_HOPS = 40;
 
 // Stubs ship a 1×1 PNG / ~24-byte mp4 / silent WAV / single-frame mp3 so
 // the dispatch path is exercisable before real provider integrations
@@ -541,7 +544,7 @@ export async function generateMedia(args: {
   // only realpath()s — it creates nothing — and it is the same helper the final
   // write uses, so the pre-flight cannot disagree with it.
   const preflightTarget = await resolveProjectWritePath(projectsRoot, projectId, safeOut);
-  await assertMediaOutputIsWritableFile(preflightTarget, safeOut);
+  await resolveMediaOutputWriteTarget(projectsRoot, projectId, preflightTarget, safeOut);
 
   // Reference image for image-to-video / image-edit flows. The agent
   // passes a project-relative path; we read it once here, validate it
@@ -914,8 +917,8 @@ export async function generateMedia(args: {
   // check both run again on the path actually written. The parent directory is
   // created only now, once the bytes exist, so a failed provider call leaves no
   // empty directory behind.
-  const finalTarget = await resolveProjectWritePath(projectsRoot, projectId, finalOut);
-  await assertMediaOutputIsWritableFile(finalTarget, finalOut);
+  const checkedTarget = await resolveProjectWritePath(projectsRoot, projectId, finalOut);
+  const finalTarget = await resolveMediaOutputWriteTarget(projectsRoot, projectId, checkedTarget, finalOut);
   await mkdir(path.dirname(finalTarget), { recursive: true });
   await writeFile(finalTarget, bytes);
   const st = await stat(finalTarget);
@@ -986,34 +989,66 @@ function resolveMediaOutputPath(raw: unknown): string {
 }
 
 /**
- * Refuse a write target that cannot be written as a file.
+ * Resolve a media output's effective write target.
  *
  * Both callers pass the path `resolveProjectWritePath()` just returned, so a
  * symlink seen here is necessarily a DANGLING one: the boundary realpath()s
  * everything it can resolve, and only re-appends the final segment when
  * realpath() failed. That dangling link is the one case the boundary cannot
- * see through — the string check passes and writeFile() follows the link,
- * materializing the bytes outside the project.
+ * see through, and refusing every one of them rejected the legitimate
+ * `hero.png -> shots/0004.png` layout where the target has simply not been
+ * created yet. The link is followed by hand instead, so each hop can be
+ * re-checked against the project boundary: a link resolving outside the
+ * project, or through an in-project directory symlink that does, is refused.
  *
- * A directory at the target can only ever fail with EISDIR — after the
- * provider was called and billed, or, when the extension swap renames the
- * output, after silently landing the bytes at some other path. Both are
- * decided from the filesystem before any directory is created and before any
- * provider call.
+ * A directory at the resolved target can only ever fail with EISDIR — after
+ * the provider was called and billed, or, when the extension swap renames the
+ * output, after silently landing the bytes at some other path — so it is
+ * refused before either.
  */
-async function assertMediaOutputIsWritableFile(absPath: string, relPath: string): Promise<void> {
-  let info;
-  try {
-    info = await lstat(absPath);
-  } catch (err) {
-    if (!err || (err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-    return;
-  }
-  if (info.isSymbolicLink()) {
-    throw new Error(`media output "${relPath}" is an existing symlink; refusing to write through it`);
-  }
-  if (info.isDirectory()) {
-    throw new Error(`media output "${relPath}" is an existing directory; pass a file path`);
+async function resolveMediaOutputWriteTarget(
+  projectsRoot: string,
+  projectId: string,
+  absPath: string,
+  relPath: string,
+): Promise<string> {
+  const projectDir = path.join(projectsRoot, projectId);
+  const projectReal = await realpath(projectDir).catch(() => projectDir);
+  let target = absPath;
+  for (let hop = 0; ; hop++) {
+    let info;
+    try {
+      info = await lstat(target);
+    } catch (err) {
+      if (!err || (err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+      return target;
+    }
+    if (info.isSymbolicLink()) {
+      if (hop >= MEDIA_OUTPUT_MAX_SYMLINK_HOPS) {
+        throw new Error(
+          `media output "${relPath}" resolves through more than ${MEDIA_OUTPUT_MAX_SYMLINK_HOPS} symlinks`,
+        );
+      }
+      const linkTarget = await readlink(target);
+      const resolved = path.resolve(path.dirname(target), linkTarget);
+      if (resolved !== projectReal && !resolved.startsWith(projectReal + path.sep)) {
+        throw new Error(
+          `media output "${relPath}" is an existing symlink that resolves outside the project; refusing to write through it`,
+        );
+      }
+      // Re-run the boundary on the project-relative expression so a hop that
+      // lands under an in-project directory symlink cannot smuggle the write
+      // out of the project.
+      const rel = path.relative(projectReal, resolved);
+      target = rel
+        ? await resolveProjectWritePath(projectsRoot, projectId, rel)
+        : projectReal;
+      continue;
+    }
+    if (info.isDirectory()) {
+      throw new Error(`media output "${relPath}" is an existing directory; pass a file path`);
+    }
+    return target;
   }
 }
 
