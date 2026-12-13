@@ -1619,15 +1619,15 @@ function ProjectTag({ category }: { category: ProjectCategory }) {
 				: category === "slide"
 					? t("designs.tagSlide")
 					: category === "brand"
-						? "Brand"
+						? t("designs.tagBrand")
 					: category === "media"
 						? t("designs.tagMedia")
 						: category === "html-anything"
-							? "HTML Anything"
+							? t("designs.tagHtmlAnything")
 							: category === "hyperframes"
-								? "HyperFrames"
+								? t("designs.tagHyperframes")
 								: category === "html-video"
-									? "HTML video"
+									? t("designs.tagHtmlVideo")
 									: t("designs.tagPrototype");
 	return (
 		<span className={`design-card-tag tag-${category}`}>{label}</span>

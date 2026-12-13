@@ -18220,7 +18220,7 @@ function HtmlViewer({
                 data-testid="deck-thumbnail-truncation-notice"
               >
                 <span>
-                  {`Static thumbnails capped at ${deckThumbnailParse?.slides.length ?? 0} of ${deckNavTotal} slides. Showing live thumbnails for all ${deckNavTotal} slides.`}
+                  {t('fileViewer.deckThumbnailTruncation', { capped: deckThumbnailParse?.slides.length ?? 0, total: deckNavTotal })}
                 </span>
               </div>
             ) : null}

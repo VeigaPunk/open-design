@@ -2646,6 +2646,10 @@ export interface Dict {
   'designs.tagWebClone': string;
   'designs.tagSlide': string;
   'designs.tagMedia': string;
+  'designs.tagBrand': string;
+  'designs.tagHtmlAnything': string;
+  'designs.tagHyperframes': string;
+  'designs.tagHtmlVideo': string;
   'designs.renameTitle': string;
   'designs.renameSave': string;
   'designs.renameCancel': string;
@@ -4072,6 +4076,7 @@ export interface Dict {
   'sketch.tooltipDirty': string;
   'sketch.tooltipClean': string;
   'fileViewer.empty': string;
+  'fileViewer.deckThumbnailTruncation': string;
   'fileViewer.loading': string;
   'fileViewer.exportPptx': string;
   'fileViewer.openInNewTab': string;
