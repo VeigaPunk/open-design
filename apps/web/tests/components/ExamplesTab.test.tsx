@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExamplesTab } from '../../src/components/ExamplesTab';
+import { I18nProvider } from '../../src/i18n';
 import { fetchSkillExample } from '../../src/providers/registry';
 import {
   exportAsHtml,
@@ -464,5 +465,36 @@ describe('ExamplesTab discovery collections', () => {
 
     const plainVideo = screen.getByTestId('example-card-plain-video');
     expect(within(plainVideo).getByText('Video')).toBeTruthy();
+  });
+
+  it('localizes the collection row and the HTML video tag', () => {
+    render(
+      <I18nProvider initial="de">
+        <ExamplesTab
+          skills={[
+            ...collectionSkills,
+            skill({
+              id: 'html-video-explainer',
+              name: 'Explainer',
+              mode: 'video',
+              surface: 'video',
+              scenario: 'marketing',
+              upstream: 'https://github.com/nexu-io/html-video',
+            }),
+          ]}
+          onUsePrompt={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    const row = screen.getByRole('tablist', { name: 'Sammlung' });
+    expect(within(row).getByText('Sammlung')).toBeTruthy();
+    expect(within(row).getByTestId('examples-collection-html-anything').textContent).toContain(
+      'HTML Anything',
+    );
+    expect(screen.queryByRole('tablist', { name: 'Collection' })).toBeNull();
+
+    const htmlVideo = screen.getByTestId('example-card-html-video-explainer');
+    expect(within(htmlVideo).getByText('HTML-Video')).toBeTruthy();
   });
 });

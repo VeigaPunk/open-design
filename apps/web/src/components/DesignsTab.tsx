@@ -684,7 +684,7 @@ export function DesignsTab({
 						<div
 							className="subtab-pill"
 							role="group"
-							aria-label="Collections"
+							aria-label={t("designs.collectionsAria")}
 						>
 							<button
 								aria-pressed={collectionFilter === "all"}
@@ -699,7 +699,7 @@ export function DesignsTab({
 								data-testid="designs-collection-html-anything"
 								onClick={() => setCollectionFilter("html-anything")}
 							>
-								{SURFACE_COLLECTIONS['html-anything'].label}
+								{t(SURFACE_COLLECTIONS['html-anything'].labelKey)}
 								<span className="filter-pill-count">{htmlAnythingProjectCount}</span>
 							</button>
 						</div>

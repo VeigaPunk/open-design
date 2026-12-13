@@ -2650,12 +2650,17 @@ export interface Dict {
   'designs.tagHtmlAnything': string;
   'designs.tagHyperframes': string;
   'designs.tagHtmlVideo': string;
+  'designs.collectionsAria': string;
   'designs.renameTitle': string;
   'designs.renameSave': string;
   'designs.renameCancel': string;
 
   // Examples tab
   'examples.typeLabel': string;
+  'examples.collectionLabel': string;
+  'examples.collectionHtmlAnything': string;
+  'examples.tagHyperframes': string;
+  'examples.tagHtmlVideo': string;
   'examples.surfaceLabel': string;
   'examples.surfaceWeb': string;
   'examples.surfaceImage': string;
