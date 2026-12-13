@@ -1160,16 +1160,29 @@ async function renderCustomOpenAIImage(ctx: MediaContext, credentials: ProviderC
     size: openaiSizeFor('gpt-image-1', ctx.aspect),
   };
   let url = buildOpenAIImageUrl(baseUrl, false);
+  let usedEditsRoute = false;
   if (ctx.imageRef?.dataUrl) {
-    // gpt-image-* does NOT accept response_format on /v1/images/edits
-    // (HTTP 400 "Unknown parameter: 'response_format'"). dall-e-2
-    // accepts it; the base b64 path is what callers expect either way,
-    // so we only set response_format for non-gpt-image models.
-    if (!wireModel.startsWith('gpt-image-')) {
-      body.response_format = 'b64_json';
+    if (isModelStudioCompatibleBaseUrl(baseUrl)) {
+      // Model Studio's OpenAI-compatible mode publishes no /images/edits
+      // route at all: a reference-image POST there answers a body-less
+      // 404. Its I2I is the `image` extension field on
+      // /images/generations instead — a bare URL or
+      // `data:{mime};base64,{data}` string. `response_format` is left
+      // off on purpose: it defaults to `url` and is only honoured by the
+      // qwen-image generation/editing models.
+      body.image = ctx.imageRef.dataUrl;
+    } else {
+      // gpt-image-* does NOT accept response_format on /v1/images/edits
+      // (HTTP 400 "Unknown parameter: 'response_format'"). dall-e-2
+      // accepts it; the base b64 path is what callers expect either way,
+      // so we only set response_format for non-gpt-image models.
+      if (!wireModel.startsWith('gpt-image-')) {
+        body.response_format = 'b64_json';
+      }
+      body.images = [{ image_url: ctx.imageRef.dataUrl }];
+      url = buildOpenAIImageEditUrl(baseUrl);
+      usedEditsRoute = true;
     }
-    body.images = [{ image_url: ctx.imageRef.dataUrl }];
-    url = buildOpenAIImageEditUrl(baseUrl);
   }
 
   const resp = await fetchImageGenerationWithResponseRetry(
@@ -1183,7 +1196,11 @@ async function renderCustomOpenAIImage(ctx: MediaContext, credentials: ProviderC
       ...summary,
     }),
   );
-  const data = await parseOpenAICompatibleJson(resp, 'custom image');
+  const data = await parseOpenAICompatibleJson(
+    resp,
+    'custom image',
+    usedEditsRoute ? MISSING_EDITS_ROUTE_HINT : undefined,
+  );
   const bytes = await bytesFromOpenAICompatibleData(data, 'custom image', ctx.requestInit);
   return {
     bytes,
@@ -1202,10 +1219,24 @@ function customImageOverridesOpenAIModel(
   return model === ctx.model || model === ctx.wireModel;
 }
 
-async function parseOpenAICompatibleJson(resp: Response, providerTag: string): Promise<any> {
+/** Appended to a body-less 404 from the /images/edits route. */
+const MISSING_EDITS_ROUTE_HINT =
+  '— the provider endpoint has no /images/edits route; reference images need a provider that accepts them on /images/generations';
+
+async function parseOpenAICompatibleJson(
+  resp: Response,
+  providerTag: string,
+  emptyBodyHint?: string,
+): Promise<any> {
   const text = await resp.text();
   if (!resp.ok) {
-    throw new Error(`${providerTag} ${resp.status}: ${truncate(text, 240)}`);
+    // A body-less 404 says nothing about which route is missing; name it
+    // when the caller knows the request went to a route the provider may
+    // not publish. Every other message is byte-for-byte unchanged.
+    const detail = emptyBodyHint && resp.status === 404 && !text.trim()
+      ? `(empty response body) ${emptyBodyHint}`
+      : truncate(text, 240);
+    throw new Error(`${providerTag} ${resp.status}: ${detail}`);
   }
   try {
     return JSON.parse(text);
@@ -1266,6 +1297,44 @@ function detectAzureEndpoint(baseUrl: string): boolean {
   if (/\.azure\.com\b/i.test(baseUrl)) return true;
   if (/\/openai\/deployments\//i.test(baseUrl)) return true;
   return false;
+}
+
+/**
+ * Heuristic: does this base URL point at Alibaba Cloud Model Studio's
+ * OpenAI-compatible endpoint (Bailian / DashScope)?
+ *
+ *   true examples
+ *     https://{workspace}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1
+ *     https://trial.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1
+ *     https://dashscope.aliyuncs.com/compatible-mode/v1
+ *     https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+ *     https://dashscope-us.aliyuncs.com/compatible-mode/v1
+ *     https://cn-hongkong.dashscope.aliyuncs.com/compatible-mode/v1
+ *     https://coding-intl.dashscope.aliyuncs.com/v1
+ *   false examples
+ *     https://api.openai.com/v1
+ *     https://oss.aliyuncs.com/v1
+ *     https://images.example.cn-beijing.aliyuncs.com/v1
+ *     http://localhost:8080/v1
+ *
+ * None of these hosts publish /images/edits: Model Studio documents I2I
+ * as the top-level `image` field on /images/generations, so a
+ * reference-image request has to be routed there instead of failing on
+ * a body-less 404.
+ */
+function isModelStudioCompatibleBaseUrl(baseUrl: string): boolean {
+  if (typeof baseUrl !== 'string' || !baseUrl) return false;
+  let host: string;
+  try {
+    host = new URL(baseUrl).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return host === 'dashscope.aliyuncs.com'
+    || host === 'dashscope-intl.aliyuncs.com'
+    || host === 'dashscope-us.aliyuncs.com'
+    || host.endsWith('.dashscope.aliyuncs.com')
+    || host.endsWith('.maas.aliyuncs.com');
 }
 
 /**
