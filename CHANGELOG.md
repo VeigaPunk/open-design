@@ -24,6 +24,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [Fixed] The terminal works on Linux source installs: `pnpm install` now builds node-pty's native module instead of skipping its build script, so opening a terminal no longer fails with "Failed to load native module".
 - [Fixed] The Projects collection filter, the Examples collection label and its HTML Anything option, and the HyperFrames / HTML video gallery tags are translated in every supported locale instead of appearing in English.
 - [Fixed] The waitlist page template keeps `form_endpoint` required: a blank endpoint is a fail-closed guard that shows a readable error on submit, never a supported static-preview mode.
+- [Fixed] The Import from Figma dialog and the name given to a newly imported project are translated in every supported locale instead of appearing in English; projects imported earlier keep their stored name.
+- [Fixed] The official waitlist example plugin now posts sign-ups to its `form_endpoint` and shows success only after a 2xx response, like the design template, instead of revealing a fake success immediately.
+- [Fixed] A terminal that cannot start because the node-pty native module failed to load now reports the loader's reason and how to rebuild it, in the API response, the toast, and the Restart banner, instead of a generic failure.
+- [Fixed] A user-installed skill that shadows a built-in skill of the same id can be uninstalled again, which brings the built-in back; a plain built-in is still refused.
+- [Fixed] Uninstalling an example row of a skill no longer deletes the whole parent skill: the daemon refuses the request and Settings → Skills no longer offers Delete on example rows.
+- [Fixed] `DELETE /api/design-systems/<id>` with a bare id now answers a coded `404` (or `403` for a built-in) pointing at the `user:<id>` form instead of failing with "Received undefined".
 
 ## [0.9.0] - 2026-05-29
 
