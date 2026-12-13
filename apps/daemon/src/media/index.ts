@@ -52,7 +52,20 @@ import { injectMotionSourcePlayer, isMotionVideoComposition, markMotionFrameRend
 // so the CLI can exit non-zero and the agent can't silently narrate the
 // placeholder as the final result.
 
-import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readlink,
+  realpath,
+  rename,
+  rm,
+  stat,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { execFile as execFileCb, spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -99,6 +112,7 @@ import { prepareHyperFramesAudio, hyperFramesAudioEncodingArgs, type HyperFrames
 import { renderVelaImage, renderVelaVideo } from './vela.js';
 import {
   ensureProject,
+  isReservedProjectFilePath,
   kindFor,
   mimeFor,
   resolveProjectWritePath,
@@ -212,11 +226,6 @@ const AUDIO_KINDS = new Set(['music', 'speech', 'sfx']);
 // Enough hops for any hand-written layout, few enough to reject a symlink
 // cycle with a clear message instead of looping.
 const MEDIA_OUTPUT_MAX_SYMLINK_HOPS = 40;
-// Test seam: lets a suite create a symlink in the window between the target
-// check and the write, which the exclusive create must then refuse.
-export const mediaOutputWriteTestHooks = {
-  beforeWrite: null as null | ((target: string) => Promise<void> | void),
-};
 
 // Stubs ship a 1×1 PNG / ~24-byte mp4 / silent WAV / single-frame mp3 so
 // the dispatch path is exercisable before real provider integrations
@@ -388,6 +397,14 @@ export async function generateMedia(args: {
     kind: string;
     mtime: number;
   }) => void | Promise<void>;
+  /**
+   * Test seam: runs between the write-target check and the write itself, so a
+   * suite can put a symlink (or another directory entry) in that window and
+   * prove the write neither follows nor opens it. Passed per call rather than
+   * exported as module state, so the hook is scoped to one generation and
+   * cannot affect another one running in the same process.
+   */
+  beforeWriteForTest?: (target: string) => void | Promise<void>;
 }) {
   const {
     projectRoot,
@@ -927,11 +944,21 @@ export async function generateMedia(args: {
   const { target: finalTarget, existed: finalTargetExisted } =
     await resolveMediaOutputWriteTarget(projectsRoot, projectId, checkedTarget, finalOut);
   await mkdir(path.dirname(finalTarget), { recursive: true });
-  await mediaOutputWriteTestHooks.beforeWrite?.(finalTarget);
+  await args.beforeWriteForTest?.(finalTarget);
   // A target that did not exist at check time is created exclusively: a
   // symlink or file appearing in between makes the write fail (EEXIST) rather
-  // than being followed. An existing regular file keeps overwrite semantics.
-  if (finalTargetExisted) await writeFile(finalTarget, bytes);
+  // than being followed. A target that WAS a regular file keeps overwrite
+  // semantics, but is replaced through a temp file + rename() instead of being
+  // opened, so the directory entry is exchanged rather than resolved: a
+  // symlink or FIFO swapped in after the check is replaced, not followed.
+  //
+  // Residual TOCTOU this does not close: the parent chain is addressed by
+  // path, not through a directory file descriptor, so a PARENT component
+  // swapped for an out-of-project symlink after the check still redirects both
+  // mkdir() and the write. Closing that needs openat(2)-relative primitives
+  // (openat2 with RESOLVE_BENEATH|RESOLVE_NO_SYMLINKS), which Node does not
+  // expose.
+  if (finalTargetExisted) await replaceExistingOutputFile(finalTarget, bytes);
   else await writeFile(finalTarget, bytes, { flag: 'wx' });
   const st = await stat(finalTarget);
   if (args.onBytesWritten) {
@@ -1001,6 +1028,29 @@ function resolveMediaOutputPath(raw: unknown): string {
 }
 
 /**
+ * Replace an existing regular file without ever opening the target path.
+ *
+ * The bytes go to a uniquely named file in the SAME (already resolved) parent
+ * and are rename()d over the target. rename(2) exchanges the directory entry
+ * instead of resolving it, so a symlink or FIFO swapped in after the target
+ * check is replaced rather than followed or opened, and a hard-linked target
+ * would be replaced instead of truncated through its shared inode.
+ *
+ * On failure the temp file is removed; a crash leaves at most one
+ * `.od-media-<uuid>.tmp` beside the target, never a half-written target.
+ */
+async function replaceExistingOutputFile(target: string, bytes: Buffer): Promise<void> {
+  const temp = path.join(path.dirname(target), `.od-media-${randomUUID()}.tmp`);
+  try {
+    await writeFile(temp, bytes, { flag: 'wx' });
+    await rename(temp, target);
+  } catch (err) {
+    await unlink(temp).catch(() => {});
+    throw err;
+  }
+}
+
+/**
  * Resolve a media output's effective write target.
  *
  * Both callers pass the path `resolveProjectWritePath()` just returned, so a
@@ -1018,9 +1068,16 @@ function resolveMediaOutputPath(raw: unknown): string {
  * output, after silently landing the bytes at some other path — so it is
  * refused before either.
  *
+ * An existing regular file keeps overwrite semantics, but only while it is the
+ * only name for its inode (`nlink === 1`): truncating a hard link would rewrite
+ * the bytes of a file that may live outside the project. Every other existing
+ * node — FIFO, socket, device — is refused too, because opening one can block
+ * the write forever (a FIFO with no reader) or write to the wrong object.
+ *
  * Returns the path to write and whether a regular file already existed there,
- * letting the caller create a missing target exclusively instead of writing
- * through a symlink swapped in after this check.
+ * letting the caller create a missing target exclusively, or replace an
+ * existing one through a rename() of its own, instead of opening the very path
+ * the check just inspected.
  */
 async function resolveMediaOutputWriteTarget(
   projectsRoot: string,
@@ -1030,6 +1087,19 @@ async function resolveMediaOutputWriteTarget(
 ): Promise<{ target: string; existed: boolean }> {
   const projectDir = path.join(projectsRoot, projectId);
   const projectReal = await realpath(projectDir).catch(() => projectDir);
+  // resolveProjectWritePath() realpath()s a path that already exists, so the
+  // reserved project directories can only appear AFTER resolution: a
+  // `hero.png -> .file-versions/<key>/manifest.json` link passes the
+  // request-level check (the request named `hero.png`) while its target is a
+  // plain regular file by every other test. Re-run the reserved-segment check
+  // on the path that will actually be written.
+  const assertNotReserved = (resolvedTarget: string) => {
+    if (isReservedProjectFilePath(path.relative(projectReal, resolvedTarget))) {
+      throw new Error(
+        `media output "${relPath}" resolves into a reserved project path; refusing to write there`,
+      );
+    }
+  };
   let target = absPath;
   for (let hop = 0; ; hop++) {
     let info;
@@ -1037,6 +1107,7 @@ async function resolveMediaOutputWriteTarget(
       info = await lstat(target);
     } catch (err) {
       if (!err || (err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+      assertNotReserved(target);
       return { target, existed: false };
     }
     if (info.isSymbolicLink()) {
@@ -1064,6 +1135,23 @@ async function resolveMediaOutputWriteTarget(
     if (info.isDirectory()) {
       throw new Error(`media output "${relPath}" is an existing directory; pass a file path`);
     }
+    if (!info.isFile()) {
+      // FIFO, socket, or device: overwriting one opens the node itself. A FIFO
+      // with no reader blocks that open forever — after the provider was
+      // called and billed — and enough of them exhaust the shared libuv
+      // threadpool for every other fs operation in the daemon.
+      throw new Error(
+        `media output "${relPath}" is an existing non-regular file; refusing to overwrite it`,
+      );
+    }
+    if (info.nlink !== 1) {
+      // A hard link is a regular file by every other test, but its inode is
+      // shared with a name that may live outside the project.
+      throw new Error(
+        `media output "${relPath}" is an existing file with ${info.nlink} hard links; refusing to overwrite it`,
+      );
+    }
+    assertNotReserved(target);
     return { target, existed: true };
   }
 }
