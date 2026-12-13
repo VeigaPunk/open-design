@@ -39,6 +39,7 @@ export const SKILL_ID_ALIASES = Object.freeze({
   "soft-skill": "high-end-visual-design",
   "stitch-skill": "stitch-design-taste",
   "taste-skill": "design-taste-frontend",
+  "magazine-web-ppt": "guizang-ppt",
 });
 
 type SkillMode = "utility" | "image" | "video" | "audio" | "deck" | "design-system" | "template" | "prototype";
