@@ -159,6 +159,15 @@ describe('legacyPrototypeSceneForChipId', () => {
     expect(findChip('wireframe')).toBeUndefined();
   });
 
+  it('folds the dashboard surface alias onto the existing Prototype scene', () => {
+    // `/start/dashboard` travels through the string-only Home chip intent, so
+    // the scene slug doubles as the alias; it is still not a chip.
+    expect(legacyPrototypeSceneForChipId('business-dashboards')?.slug).toBe(
+      'business-dashboards',
+    );
+    expect(findChip('business-dashboards')).toBeUndefined();
+  });
+
   it('leaves every live chip id — and no id at all — alone', () => {
     for (const chip of HOME_HERO_CHIPS) {
       expect(legacyPrototypeSceneForChipId(chip.id), chip.id).toBeNull();

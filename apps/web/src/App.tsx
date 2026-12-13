@@ -170,6 +170,12 @@ import { resolvePlanTier } from './collab/team-plan';
 import { deriveTabIdentityScope, UNSET_ACCOUNT_BUCKET } from './collab/tab-scope';
 import { CommunityView } from './components/CommunityView';
 import { seedHomeComposerPrompt } from './components/HomeView';
+import { requestHomeChip } from './runtime/home-intent';
+import {
+  requestSurfaceCollection,
+  resolveSurfaceStart,
+  surfaceStartAction,
+} from './surface-catalog';
 import {
   createPluginUseHandoff,
   stashHomePromptHandoff,
@@ -5686,6 +5692,45 @@ function AppInner() {
       ),
     [designSystems, config.disabledDesignSystems],
   );
+
+  // `/start/:surface` is a marketing deep link onto EXISTING local entries:
+  // a one-shot Home chip intent (including Prototype scene aliases) or a
+  // discovery collection. It never creates a project or a new ProjectKind by
+  // itself. The route is replaced with the plain destination so a refresh
+  // does not re-apply the one-shot, and an unknown `/start/...` path is
+  // normalized back to Home instead of stranding the user.
+  const appliedSurfaceStartRef = useRef<string | null>(null);
+  const surfaceStartIntent = route.kind === 'home' ? route.start ?? null : null;
+  useEffect(() => {
+    if (route.kind !== 'home') {
+      appliedSurfaceStartRef.current = null;
+      return;
+    }
+    if (!surfaceStartIntent) {
+      appliedSurfaceStartRef.current = null;
+      if (typeof window !== 'undefined' && /^\/start(?:\/|$)/.test(window.location.pathname)) {
+        navigate({ kind: 'home', view: 'home' }, { replace: true });
+      }
+      return;
+    }
+    const key = JSON.stringify(surfaceStartIntent);
+    if (appliedSurfaceStartRef.current === key) return;
+    appliedSurfaceStartRef.current = key;
+
+    const action = surfaceStartAction(resolveSurfaceStart(surfaceStartIntent));
+    if (action.kind === 'collection') {
+      requestSurfaceCollection(action.collectionId);
+      navigate({ kind: 'home', view: action.view }, { replace: true });
+      return;
+    }
+    if (action.kind === 'chip') {
+      if (action.seedPrompt) seedHomeComposerPrompt(action.seedPrompt);
+      requestHomeChip(action.chipId);
+      navigate({ kind: 'home', view: action.view }, { replace: true });
+      return;
+    }
+    navigate({ kind: 'home', view: action.view }, { replace: true });
+  }, [route.kind, surfaceStartIntent]);
 
   const handleCloseSettings = () => {
     // Closing Settings is still the canonical "I'm done" gesture now that

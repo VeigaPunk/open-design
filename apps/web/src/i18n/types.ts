@@ -2646,6 +2646,11 @@ export interface Dict {
   'designs.tagWebClone': string;
   'designs.tagSlide': string;
   'designs.tagMedia': string;
+  'designs.tagBrand': string;
+  'designs.tagHtmlAnything': string;
+  'designs.tagHyperframes': string;
+  'designs.tagHtmlVideo': string;
+  'designs.collectionsAria': string;
   'designs.renameTitle': string;
   'designs.renameSave': string;
   'designs.renameCancel': string;
