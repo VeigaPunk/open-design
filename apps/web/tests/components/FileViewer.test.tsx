@@ -15779,3 +15779,127 @@ describe('LiveArtifactRefreshHistoryPanel', () => {
     expect(css).not.toContain('.comment-side-slide {');
   });
 });
+
+describe('FileViewer media previews', () => {
+  it('shows an accessible retry state when a video preview fails to load', () => {
+    const file = baseFile({
+      name: 'clip.mp4',
+      path: 'clip.mp4',
+      mime: 'video/mp4',
+      kind: 'video',
+    });
+
+    const { container } = render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={file} />,
+    );
+
+    const video = container.querySelector('video') as HTMLVideoElement | null;
+    expect(video).toBeTruthy();
+    expect(video!.controls).toBe(true);
+    expect(video!.getAttribute('src')).toContain('r=0');
+    expect(screen.queryByTestId('video-load-error')).toBeNull();
+
+    fireEvent.error(video!);
+
+    const alert = screen.getByTestId('video-load-error');
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toContain('Could not load video "clip.mp4".');
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+    expect(screen.queryByTestId('video-load-error')).toBeNull();
+    const retriedVideo = container.querySelector('video') as HTMLVideoElement;
+    expect(retriedVideo).not.toBe(video);
+    expect(retriedVideo.getAttribute('src')).toContain('&r=1');
+  });
+
+  it('shows an accessible retry state when an audio preview fails to load', () => {
+    const file = baseFile({
+      name: 'voice.mp3',
+      path: 'voice.mp3',
+      mime: 'audio/mpeg',
+      kind: 'audio',
+    });
+
+    const { container } = render(
+      <FileViewer projectId="project-1" projectKind="prototype" file={file} />,
+    );
+
+    const audio = container.querySelector('audio') as HTMLAudioElement | null;
+    expect(audio).toBeTruthy();
+    expect(audio!.controls).toBe(true);
+    expect(audio!.getAttribute('src')).toContain('r=0');
+    expect(screen.queryByTestId('audio-load-error')).toBeNull();
+
+    fireEvent.error(audio!);
+
+    const alert = screen.getByTestId('audio-load-error');
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toContain('Could not load audio "voice.mp3".');
+
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+
+    expect(screen.queryByTestId('audio-load-error')).toBeNull();
+    const retriedAudio = container.querySelector('audio') as HTMLAudioElement;
+    expect(retriedAudio).not.toBe(audio);
+    expect(retriedAudio.getAttribute('src')).toContain('&r=1');
+  });
+});
+
+describe('FileViewer deck announcements', () => {
+  it('debounces polite deck page announcements to the settled slide', async () => {
+    const slides = Array.from(
+      { length: 10 },
+      (_, index) => `<section class="slide">Slide ${index + 1}</section>`,
+    ).join('');
+    const file = baseFile({
+      name: 'announced-deck.html',
+      path: 'announced-deck.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml={`<html><body><div class="deck">${slides}</div></body></html>`}
+      />,
+    );
+
+    const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+    const announcement = screen.getByTestId('deck-page-announcement');
+    expect(announcement.getAttribute('aria-live')).toBe('polite');
+    expect(announcement.getAttribute('aria-atomic')).toBe('true');
+    expect(announcement.textContent).toBe('');
+    expect(container.querySelector('.deck-floating-count')?.getAttribute('aria-live')).toBeNull();
+
+    const postSlideState = (active: number) => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: { type: 'od:slide-state', active, count: 10 },
+      }));
+    };
+
+    await act(async () => {
+      postSlideState(0);
+      await new Promise((resolve) => window.setTimeout(resolve, 40));
+      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
+      postSlideState(1);
+      await new Promise((resolve) => window.setTimeout(resolve, 40));
+      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
+      postSlideState(2);
+      await new Promise((resolve) => window.setTimeout(resolve, 40));
+      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
+      postSlideState(3);
+      await new Promise((resolve) => window.setTimeout(resolve, 40));
+      expect(screen.getByTestId('deck-page-announcement').textContent).toBe('');
+    });
+
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 300));
+    });
+    expect(screen.getByTestId('deck-page-announcement').textContent).toBe('Slide 4 / 10');
+  });
+});
