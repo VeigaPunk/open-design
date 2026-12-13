@@ -344,4 +344,28 @@ describe('media output resolves as a project-relative path', () => {
     expect(await readdir(outside)).toEqual([]);
     await expect(stat(path.join(outside, 'evil.png'))).rejects.toThrow();
   });
+
+  it('creates the output directory only once the provider returned bytes', async () => {
+    // A failed provider call must not leave an empty `assets/deep/` behind;
+    // the pre-flight may only inspect, never mkdir.
+    process.env.OD_IMAGEROUTER_API_KEY = 'test-key';
+    delete process.env.OD_MEDIA_ALLOW_STUBS;
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      JSON.stringify({ error: { message: 'upstream unavailable' } }),
+      { status: 503, headers: { 'content-type': 'application/json' } },
+    )));
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'openai/gpt-image-2',
+      prompt: 'a hero image',
+      output: 'assets/deep/hero.png',
+    })).rejects.toThrow();
+
+    expect(await listProjectFiles()).toEqual([]);
+    await expect(stat(path.join(projectDir, 'assets'))).rejects.toThrow();
+  });
 });

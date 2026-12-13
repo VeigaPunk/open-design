@@ -531,15 +531,17 @@ export async function generateMedia(args: {
   const safeOut = output
     ? resolveMediaOutputPath(output)
     : sanitizeName(autoOutputName(surface, model, resolvedAudioKind));
-  // The write boundary is resolved BEFORE anything is created. mkdir() follows
+  // The write boundary is resolved BEFORE anything is created: a directory
+  // target or a symlink out of the project can only ever fail, so it must not
+  // cost a billed request. Nothing is mkdir'd here — a failed generation must
+  // leave no empty `assets/` or `assets/deep/` behind, and mkdir() follows
   // symlinks, so creating the parent of `assets/deep/hero.png` while `assets`
   // is a link out of the project would materialize `deep` OUTSIDE the project
-  // before the final symlink-aware resolve could refuse it. resolveProjectWritePath
+  // before the symlink-aware resolve could refuse it. resolveProjectWritePath
   // only realpath()s — it creates nothing — and it is the same helper the final
   // write uses, so the pre-flight cannot disagree with it.
   const preflightTarget = await resolveProjectWritePath(projectsRoot, projectId, safeOut);
   await assertMediaOutputIsWritableFile(preflightTarget, safeOut);
-  await mkdir(path.dirname(preflightTarget), { recursive: true });
 
   // Reference image for image-to-video / image-edit flows. The agent
   // passes a project-relative path; we read it once here, validate it
@@ -907,12 +909,14 @@ export async function generateMedia(args: {
   // An output may now name a subdirectory, so the write goes through the
   // project's symlink-aware boundary (the same helper the stock-asset media
   // route uses): a `assets/` symlink pointing outside the project must not
-  // turn a media output into a write outside it. The pre-flight above already
-  // mkdir'd the target directory, so no second mkdir is needed here — but the
-  // extension swap can name a DIFFERENT path than the one pre-flighted, so the
-  // boundary and the target check both run again on the path actually written.
+  // turn a media output into a write outside it. The extension swap can name a
+  // DIFFERENT path than the one pre-flighted, so the boundary and the target
+  // check both run again on the path actually written. The parent directory is
+  // created only now, once the bytes exist, so a failed provider call leaves no
+  // empty directory behind.
   const finalTarget = await resolveProjectWritePath(projectsRoot, projectId, finalOut);
   await assertMediaOutputIsWritableFile(finalTarget, finalOut);
+  await mkdir(path.dirname(finalTarget), { recursive: true });
   await writeFile(finalTarget, bytes);
   const st = await stat(finalTarget);
   if (args.onBytesWritten) {
