@@ -3168,6 +3168,7 @@ export const fr: Dict = {
   'sketch.tooltipDirty': 'Modifications non enregistrées',
   'sketch.tooltipClean': 'Enregistré',
   'fileViewer.empty': 'Sélectionnez un fichier à afficher.',
+  'fileViewer.deckThumbnailTruncation': 'Les vignettes statiques sont limitées à {capped} diapositives sur {total}. Des vignettes en direct sont affichées pour les {total} diapositives.',
   'fileViewer.loading': 'Chargement…',
   'fileViewer.exportPptx': 'Exporter en PPTX',
   'fileViewer.openInNewTab': 'Ouvrir dans un nouvel onglet',

@@ -3168,6 +3168,7 @@ export const ptBR: Dict = {
   'sketch.tooltipDirty': 'Alterações não salvas',
   'sketch.tooltipClean': 'Salvo',
   'fileViewer.empty': 'Selecione um arquivo para visualizar.',
+  'fileViewer.deckThumbnailTruncation': 'As miniaturas estáticas cobrem apenas {capped} de {total} slides. As miniaturas ao vivo são exibidas para todos os {total} slides.',
   'fileViewer.loading': 'Carregando…',
   'fileViewer.exportPptx': 'Exportar como PPTX',
   'fileViewer.openInNewTab': 'Abrir em nova aba',

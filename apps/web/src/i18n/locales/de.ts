@@ -3179,6 +3179,7 @@ export const de: Dict = {
   'sketch.tooltipDirty': 'Ungespeicherte Änderungen',
   'sketch.tooltipClean': 'Gespeichert',
   'fileViewer.empty': 'Wählen Sie eine Datei zur Ansicht aus.',
+  'fileViewer.deckThumbnailTruncation': 'Statische Vorschaubilder werden nur für {capped} von {total} Folien angezeigt. Für alle {total} Folien werden Live-Vorschaubilder angezeigt.',
   'fileViewer.loading': 'Wird geladen…',
   'fileViewer.exportPptx': 'Als PPTX exportieren',
   'fileViewer.openInNewTab': 'In neuem Tab öffnen',

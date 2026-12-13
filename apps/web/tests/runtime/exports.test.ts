@@ -161,6 +161,15 @@ describe('sourceLooksLikeNavigableDeck', () => {
       '<section data-screen-label="02 Agenda">B</section></main>',
     )).toBe(true);
   });
+
+  it('requires structured deck markup rather than a bare .slide class', () => {
+    expect(sourceLooksLikeNavigableDeck(
+      '<section class="slide">One</section><section class="slide">Two</section>',
+    )).toBe(false);
+    expect(sourceLooksLikeNavigableDeck(
+      '<div class="deck"><section class="slide">One</section><section class="slide">Two</section></div>',
+    )).toBe(true);
+  });
 });
 
 describe('isUsablePrintSize (#4458)', () => {

@@ -3168,6 +3168,7 @@ export const ru: Dict = {
   'sketch.tooltipDirty': 'Несохраненные изменения',
   'sketch.tooltipClean': 'Сохранено',
   'fileViewer.empty': 'Выберите файл для просмотра.',
+  'fileViewer.deckThumbnailTruncation': 'Статические миниатюры ограничены {capped} из {total} слайдов. Для всех {total} слайдов показываются «живые» миниатюры.',
   'fileViewer.loading': 'Загрузка…',
   'fileViewer.exportPptx': 'Экспорт в PPTX',
   'fileViewer.openInNewTab': 'Открыть в новой вкладке',

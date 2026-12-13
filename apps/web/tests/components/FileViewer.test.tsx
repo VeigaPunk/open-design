@@ -5581,7 +5581,7 @@ describe('FileViewer SVG artifacts', () => {
 
     const markup = renderToStaticMarkup(
       <FileViewer projectId="project-1" projectKind="prototype" file={file}
-        liveHtml={'<html><body><section class="slide">one</section><section class="slide">two</section></body></html>'}
+        liveHtml={'<html><body><div class="deck"><section class="slide">one</section><section class="slide">two</section></div></body></html>'}
       />,
     );
 
@@ -7934,11 +7934,13 @@ describe('FileViewer SVG artifacts', () => {
     expect(options.deck).toBe(true);
     expect(options.baseHref).toBe('/api/projects/project-1/raw/');
 
+    // Bare `.slide` is carousel/testimonial markup too; only markup that
+    // exposes real deck navigation may switch version previews into deck mode.
     expect(fileVersionPreviewOptions(
       'project-1',
       'slides.html',
       '<section class="slide">A</section><section class="slide">B</section>',
-    ).deck).toBe(true);
+    ).deck).toBe(false);
 
     expect(fileVersionPreviewOptions(
       'project-1',
@@ -8839,6 +8841,93 @@ describe('FileViewer SVG artifacts', () => {
     expect(saveTemplateMock).not.toHaveBeenCalled();
     expect(promptSpy).not.toHaveBeenCalled();
     promptSpy.mockRestore();
+  });
+
+  it('does not enter deck mode for bare .slide carousels but keeps real deck navigation', () => {
+    const carousel = baseFile({
+      name: 'carousel.html',
+      path: 'carousel.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+
+    const { container, unmount } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={carousel}
+        liveHtml='<html><body><section class="slide">One</section><section class="slide">Two</section></body></html>'
+      />,
+    );
+
+    expect(container.querySelector('.deck-nav')).toBeNull();
+    expect(container.querySelector('.deck-floating-nav')).toBeNull();
+    expect(container.querySelector('.deck-thumbnail-rail')).toBeNull();
+    expect(container.querySelector('.deck-thumbnail-toolbar-toggle')).toBeNull();
+    expect(container.textContent).not.toContain('— / —');
+    unmount();
+
+    const realDeck = baseFile({
+      name: 'real-deck.html',
+      path: 'real-deck.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+    const { container: deckContainer } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={realDeck}
+        liveHtml={'<html><body><div class="deck"><section class="slide">One</section><section class="slide">Two</section></div></body></html>'}
+      />,
+    );
+
+    const floatingNav = deckContainer.querySelector('.deck-floating-nav') as HTMLElement | null;
+    expect(floatingNav).toBeTruthy();
+    expect(within(floatingNav!).getByRole('button', { name: 'Previous slide' })).toBeTruthy();
+    expect(within(floatingNav!).getByRole('button', { name: 'Next slide' })).toBeTruthy();
+  });
+
+  it('shows a truncation notice and live thumbnails for a deck past the static cap', async () => {
+    class IdleIntersectionObserver {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    }
+    vi.stubGlobal(
+      'IntersectionObserver',
+      IdleIntersectionObserver as unknown as typeof IntersectionObserver,
+    );
+    const slides = Array.from(
+      { length: 201 },
+      (_, index) => `<section class="slide">Slide ${index + 1}</section>`,
+    ).join('');
+    const file = baseFile({
+      name: 'long-deck.html',
+      path: 'long-deck.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+
+    const { container } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        isDeck
+        liveHtml={`<html><head><style>.slide { width: 1920px; height: 1080px; }</style></head><body><div class="deck">${slides}</div></body></html>`}
+      />,
+    );
+
+    const notice = screen.getByTestId('deck-thumbnail-truncation-notice');
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(notice.textContent).toContain('Static thumbnails capped at 200 of 201 slides.');
+    expect(notice.textContent).toContain('Showing live thumbnails for all 201 slides.');
+    expect(container.querySelectorAll('.deck-thumbnail-button')).toHaveLength(201);
+    expect(container.querySelector('.deck-floating-count')?.textContent).toContain('201');
+    await waitFor(() => {
+      expect(container.querySelectorAll('.deck-thumbnail-frame iframe').length).toBeGreaterThan(0);
+    });
   });
 });
 
