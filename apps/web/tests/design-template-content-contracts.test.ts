@@ -34,10 +34,30 @@ describe('waitlist formEndpoint contract', () => {
   const checklist = read('design-templates/waitlist-page/references/checklist.md');
 
   it('declares a configurable HTTPS form endpoint and replaces it into the template', () => {
-    expect(skill).toContain('form_endpoint');
     expect(skill).toContain('{{FORM_ENDPOINT}}');
     expect(template).toContain('data-endpoint="{{FORM_ENDPOINT}}"');
     expect(example).toMatch(/data-endpoint="https:\/\/[^"]+"/);
+  });
+
+  it('treats form_endpoint as required and only as a fail-closed blank-endpoint guard', () => {
+    // 1) frontmatter contract: the form_endpoint entry itself must say required: true.
+    const frontmatter = skill.slice(3, skill.indexOf('\n---', 3));
+    const formEndpoint = frontmatter.match(
+      /- name: form_endpoint\n[\s\S]*?(?=\n\s*- name:|$)/,
+    )?.[0] ?? '';
+    expect(formEndpoint).toMatch(/\n\s*required: true\b/);
+
+    // 2) no prose may re-legalize a blank endpoint.
+    expect(skill).not.toMatch(/empty endpoint is allowed/i);
+
+    // 3) runtime guard: blank endpoint shows the alert and returns before fetch.
+    expect(template).toMatch(
+      /if \(!formEndpoint\) \{\s*showError\([\s\S]*?\);\s*return;\s*\}/,
+    );
+    const guard = template.indexOf('if (!formEndpoint)');
+    const fetchCall = template.indexOf('await fetch(formEndpoint');
+    expect(guard).toBeGreaterThan(-1);
+    expect(fetchCall).toBeGreaterThan(guard);
   });
 
   it('submits with fetch and only reveals success after a 2xx response', () => {
@@ -65,5 +85,6 @@ describe('waitlist formEndpoint contract', () => {
     expect(checklist).toContain('form_endpoint');
     expect(checklist).toContain('2xx');
     expect(checklist.toLowerCase()).toContain('error');
+    expect(checklist).toContain('empty or misconfigured endpoint');
   });
 });
