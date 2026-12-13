@@ -585,6 +585,13 @@ const VELA_SAFETY_SUBJECTS: readonly string[] = [
  */
 export class VelaMediaError extends Error {
   readonly code: string;
+  /**
+   * Upstream HTTP status when the CLI named one. The media task record copies
+   * `err.status` into its snapshot, and that record defaults a missing status
+   * to 400 — so a billing refusal that stays statusless reads to every
+   * consumer as "the request was invalid".
+   */
+  readonly status: number | undefined;
   readonly subject: VelaSafetySubject | undefined;
   readonly retryable: boolean | undefined;
 
@@ -592,6 +599,7 @@ export class VelaMediaError extends Error {
     message: string,
     detail: {
       code: string;
+      status?: number | undefined;
       subject?: VelaSafetySubject | undefined;
       retryable?: boolean | undefined;
     },
@@ -599,6 +607,7 @@ export class VelaMediaError extends Error {
     super(message);
     this.name = 'VelaMediaError';
     this.code = detail.code;
+    this.status = detail.status;
     this.subject = detail.subject;
     this.retryable = detail.retryable;
   }
@@ -652,6 +661,28 @@ export function velaMediaErrorFromFailure(
     subject: safetySubject(parsed.error.subject),
     retryable,
   });
+}
+
+/**
+ * The CLI's own failure verdict: `Error: … (insufficient_balance, HTTP 402)`.
+ *
+ * `video gen` is the one media command that can fail before a task exists, so
+ * its verdict never reaches stdout and `velaMediaErrorFromFailure` has nothing
+ * to read. The parenthesised `(code, HTTP status)` sentence is the only
+ * machine-readable part of stderr, and dropping it turns a billing refusal
+ * into an unclassified 400 that offers "contact support" instead of credit.
+ */
+const VELA_CLI_VERDICT_RE = /\(([A-Za-z][A-Za-z0-9_]*),\s*HTTP\s+([1-5]\d\d)\)/;
+
+function velaCliVerdictFromStderr(error: unknown, label: string): VelaMediaError | undefined {
+  const stderr = velaCommandStderr(error).trim();
+  const match = VELA_CLI_VERDICT_RE.exec(stderr);
+  if (!match) return undefined;
+  const sentence = stderr.split(/\r?\n/).at(-1)?.replace(/^Error:\s*/, '').trim();
+  return new VelaMediaError(
+    sentence ? `Vela ${label} failed: ${sentence}` : `Vela ${label} failed with ${match[1]}`,
+    { code: match[1]!, status: Number(match[2]) },
+  );
 }
 
 export async function renderVelaVideo(
@@ -763,10 +794,15 @@ export async function renderVelaVideo(
       '--no-wait',
       '--json',
     ];
-    const submitStdout = await runCommand(submitArgs, {
-      ...velaWorkspaceCommandOptions(input.workspaceId),
-      timeoutMs: VELA_VIDEO_SUBMIT_TIMEOUT_MS,
-    });
+    let submitStdout: string;
+    try {
+      submitStdout = await runCommand(submitArgs, {
+        ...velaWorkspaceCommandOptions(input.workspaceId),
+        timeoutMs: VELA_VIDEO_SUBMIT_TIMEOUT_MS,
+      });
+    } catch (error) {
+      throw velaCliVerdictFromStderr(error, 'video gen') ?? error;
+    }
     const submitted = parseJsonObject(submitStdout, 'video gen');
     const taskId = nonEmptyString(submitted.task_id);
     if (!taskId) throw new Error('Vela video gen response is missing task_id');
@@ -777,13 +813,18 @@ export async function renderVelaVideo(
       await wait(Math.min(pollIntervalMs, Math.max(1, totalTimeoutMs - (Date.now() - startedAt))));
       if (Date.now() - startedAt >= totalTimeoutMs) break;
 
-      const pollStdout = await runCommand(
-        ['video', 'get', taskId, '--output', outputPath, '--json'],
-        {
-          ...velaWorkspaceCommandOptions(input.workspaceId),
-          timeoutMs: pollCommandTimeoutMs,
-        },
-      );
+      let pollStdout: string;
+      try {
+        pollStdout = await runCommand(
+          ['video', 'get', taskId, '--output', outputPath, '--json'],
+          {
+            ...velaWorkspaceCommandOptions(input.workspaceId),
+            timeoutMs: pollCommandTimeoutMs,
+          },
+        );
+      } catch (error) {
+        throw velaCliVerdictFromStderr(error, 'video get') ?? error;
+      }
       const task = parseJsonObject(pollStdout, 'video get');
       const returnedTaskId = nonEmptyString(task.task_id);
       if (returnedTaskId !== taskId) {
