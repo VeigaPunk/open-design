@@ -992,7 +992,8 @@ describe('Vela media provider', () => {
     expect(valueAfter(submit, '--duration')).toBe('15');
     expect(submit).not.toContain('--generate-audio');
 
-    // Accepts 3s for wan-2.7 (2-15s) and omits `--generate-audio` so vela-cli 0.1.13 lets server defaults govern.
+    // Accepts 3s for wan-2.7 (2-15s). wan-2.7 carries no audio track, so the
+    // submission never asks for generated audio.
     process.env.OD_MEDIA_MODEL_ALIASES = JSON.stringify({
       'vela/doubao-seedance-2-0-260128': 'wan-2.7',
     });
@@ -1110,8 +1111,15 @@ describe('Vela media provider', () => {
     expect(valueAfter(magiSubmit, '--ratio')).toBe('21:9');
     expect(valueAfter(magiSubmit, '--resolution')).toBe('1080P');
     expect(valueAfter(magiSubmit, '--duration')).toBe('8');
+    // magi-2 always produces audio, and `vela video gen` serialises
+    // generate_audio unconditionally on vela-cli 0.1.8: leaving the flag off
+    // sends `false`, which magi-2 rejects as invalid_request before any task
+    // exists. Audio is therefore part of a valid magi-2 submission, not a
+    // server default the CLI can be talked out of.
+    expect(magiSubmit).toContain('--generate-audio');
 
-    // Unqualified magi-2 call omits --ratio, --resolution, --duration, and --generate-audio so server defaults govern.
+    // Unqualified magi-2 call omits --ratio, --resolution, and --duration so
+    // the model's own defaults govern.
     await generateMedia({
       ...baseArgs(),
       surface: 'video',
@@ -1125,7 +1133,7 @@ describe('Vela media provider', () => {
     expect(defaultSubmit).not.toContain('--ratio');
     expect(defaultSubmit).not.toContain('--resolution');
     expect(defaultSubmit).not.toContain('--duration');
-    expect(defaultSubmit).not.toContain('--generate-audio');
+    expect(defaultSubmit).toContain('--generate-audio');
 
     const refreshed = await fetchVelaMediaCatalogue({ workspaceId: 'ws-1' });
     expect(refreshed.video).toEqual([
@@ -1137,5 +1145,62 @@ describe('Vela media provider', () => {
         caps: ['t2v', 'i2v', 'audio'],
       }),
     ]);
+  });
+
+  it('asks magi-2 for generated audio when the catalogue publishes no audio envelope', async () => {
+    // The account catalogue served to vela-cli 0.1.8 lists magi-2 with
+    // durations/ratios/resolutions and no `audio` capability at all, yet the
+    // model still generates audio and rejects a submission that sends
+    // generate_audio:false as invalid_request. Model knowledge therefore has
+    // to cover the gap the wire catalogue leaves.
+    runVelaCommandMock.mockImplementation(async (args: string[]) => {
+      if (args[0] === 'media') {
+        return JSON.stringify({
+          models: [
+            {
+              model: 'magi-2',
+              kind: 'video',
+              capabilities: {
+                durations: { values: [4, 5], default: 4 },
+                max_input_images: 5,
+                ratios: { values: ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'], default: '16:9' },
+                resolutions: { values: ['1080p'], default: '1080p' },
+              },
+            },
+          ],
+        });
+      }
+      if (args[0] === 'video' && args[1] === 'gen') {
+        return JSON.stringify({ task_id: 'mt_magi2_bare', status: 'queued' });
+      }
+      const output = valueAfter(args, '--output');
+      tempOutputDirs.push(path.dirname(output));
+      await writeFile(output, VIDEO_BYTES);
+      return JSON.stringify({ task_id: 'mt_magi2_bare', status: 'succeeded' });
+    });
+
+    const catalogue = await fetchVelaMediaCatalogue({ workspaceId: 'ws-bare' });
+    expect(catalogue.video).toEqual([
+      expect.objectContaining({
+        id: 'vela/magi-2',
+        provider: 'vela',
+        caps: ['t2v', 'i2v', 'audio'],
+      }),
+    ]);
+
+    const result = await generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/magi-2',
+      length: 4,
+      output: 'magi-2-bare.mp4',
+      workspaceId: 'ws-bare',
+    });
+    expect(result.name).toBe('magi-2-bare.mp4');
+    const submit = runVelaCommandMock.mock.calls
+      .find(([args]) => args[0] === 'video' && args[1] === 'gen')![0] as string[];
+    expect(valueAfter(submit, '--model')).toBe('magi-2');
+    expect(valueAfter(submit, '--duration')).toBe('4');
+    expect(submit).toContain('--generate-audio');
   });
 });
