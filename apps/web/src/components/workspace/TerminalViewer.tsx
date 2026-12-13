@@ -187,6 +187,9 @@ export function TerminalViewer({
   // session id; Restart spawns a fresh PTY and rebinds in place (the tab id is
   // just a stable container, so we don't churn OpenTabsState).
   const [sessionId, setSessionId] = useState(terminalId);
+  // Daemon-supplied reason a Restart could not spawn a PTY (e.g. the native
+  // PTY helper is not compiled), shown under the localized failure title.
+  const [startError, setStartError] = useState<string | null>(null);
 
   // Keep the id of the most-recently-applied resize so the ResizeObserver
   // doesn't spam identical POSTs on every layout tick.
@@ -369,6 +372,7 @@ export function TerminalViewer({
   // Spawn a fresh PTY and rebind this surface to it (the tab id is unchanged).
   const restart = useCallback(async () => {
     setPhase('connecting');
+    setStartError(null);
     // Abandon the previous PTY before rebinding. Restart is only reachable from
     // the ended/unavailable states (old session already gone), so this is
     // usually a no-op — but since unmount no longer kills, it's the guard that
@@ -377,11 +381,12 @@ export function TerminalViewer({
       keepalive: true,
       workspaceContext,
     });
-    const next = await createTerminal(projectId, undefined, workspaceContext);
+    const { terminal: next, error } = await createTerminal(projectId, undefined, workspaceContext);
     if (next?.id) {
       lastSizeRef.current = null;
       setSessionId(next.id);
     } else {
+      setStartError(error);
       setPhase('unavailable');
     }
   }, [projectId, sessionId, workspaceContext]);
@@ -434,6 +439,11 @@ export function TerminalViewer({
                 ? 'workspace.terminalStartFailed'
                 : 'workspace.terminalSessionEnded',
             )}
+            {phase === 'unavailable' && startError ? (
+              <span className={styles.bannerDetail} data-testid="terminal-start-error">
+                {startError}
+              </span>
+            ) : null}
           </span>
           <button
             type="button"

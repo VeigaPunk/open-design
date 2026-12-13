@@ -1600,11 +1600,21 @@ export async function saveMessage(
 // `<TerminalViewer>` drives `terminalStreamUrl` directly via EventSource; these
 // helpers cover the request/response endpoints.
 
+/**
+ * `error` carries the daemon's `error.message` when it sent one (e.g. why the
+ * native PTY helper could not load and how to rebuild it) so the caller can
+ * show it under its localized failure title; null when the request itself
+ * failed or the body had no message.
+ */
+export type CreateTerminalResult =
+  | { terminal: TerminalSession; error: null }
+  | { terminal: null; error: string | null };
+
 export async function createTerminal(
   projectId: string,
   init?: CreateTerminalRequest,
   workspaceContext?: WorkspaceCollabContext | null,
-): Promise<TerminalSession | null> {
+): Promise<CreateTerminalResult> {
   try {
     const resp = await fetch(
       `/api/projects/${encodeURIComponent(projectId)}/terminals`,
@@ -1617,11 +1627,15 @@ export async function createTerminal(
         body: JSON.stringify(init ?? {}),
       },
     );
-    if (!resp.ok) return null;
-    const json = (await resp.json()) as { terminal: TerminalSession };
-    return json.terminal ?? null;
+    if (!resp.ok) {
+      const body = (await resp.json().catch(() => null)) as { error?: { message?: unknown } } | null;
+      const message = body?.error?.message;
+      return { terminal: null, error: typeof message === 'string' && message ? message : null };
+    }
+    const json = (await resp.json()) as { terminal?: TerminalSession };
+    return json.terminal ? { terminal: json.terminal, error: null } : { terminal: null, error: null };
   } catch {
-    return null;
+    return { terminal: null, error: null };
   }
 }
 
