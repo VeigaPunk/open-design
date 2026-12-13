@@ -3381,7 +3381,7 @@ export function HomeView({
               try {
                 const writeContext = resolvedWorkspaceContextForWrite(workspaceContextState);
                 const { project } = await createProject({
-                  name: 'Imported from Figma',
+                  name: t('figmaImport.projectName'),
                   skillId: null,
                   designSystemId: null,
                   workspaceContext: writeContext,
@@ -3404,7 +3404,7 @@ export function HomeView({
               // No local catch: a rejected create keeps the modal open with
               // the user's URL + notes so the failure stays actionable.
               const { project } = await createProject({
-                name: 'Imported from Figma',
+                name: t('figmaImport.projectName'),
                 skillId: null,
                 designSystemId: null,
                 pendingPrompt: reshapePrompt,

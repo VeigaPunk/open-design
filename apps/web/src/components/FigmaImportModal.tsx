@@ -7,10 +7,10 @@
 // delegated to the host (`onFigmaUrl`), which routes it through the existing
 // od-figma-migration scenario (OAuth lives in the run pipeline).
 //
-// Copy is inline, matching LibraryUploadModal, except the failure/notice lines
-// this dialog now has to show — those are i18n-keyed (`figmaImport.*`).
+// All copy is i18n-keyed under `figmaImport.*` (Cancel/Close reuse `common.*`).
+// The only inline literal is the URL placeholder, an example address.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import type { FigmaImportResult, WorkspaceCollabContext } from '@open-design/contracts';
@@ -48,6 +48,15 @@ const FIGMA_URL_RE = /^https:\/\/(?:www\.)?figma\.com\/(?:file|design)\/[A-Za-z0
 function errorDetail(error: unknown): string {
   if (error instanceof Error) return error.message.trim();
   return typeof error === 'string' ? error.trim() : '';
+}
+
+/** Render a translated template whose `{name}` slots hold markup (a bold
+ *  count, a `<code>` extension) so each locale controls word order. */
+function withSlots(template: string, slots: Record<string, ReactNode>): ReactNode {
+  return template.split(/(\{\w+\})/).map((part, index) => {
+    const name = /^\{(\w+)\}$/.exec(part)?.[1];
+    return <Fragment key={index}>{name !== undefined && name in slots ? slots[name] : part}</Fragment>;
+  });
 }
 
 /** A host/daemon message may or may not already end in punctuation; two
@@ -91,13 +100,13 @@ export function FigmaImportModal({
     if (inFlightRef.current || files.length === 0) return;
     const fig = files.find((f) => f.name.toLowerCase().endsWith('.fig'));
     if (!fig) {
-      setError('That isn’t a .fig file. Export your Figma file as .fig (File → Save local copy) and drop it here.');
+      setError(t('figmaImport.invalidFile'));
       return;
     }
     setMode('file');
     setFile(fig);
     setError(null);
-  }, []);
+  }, [t]);
 
   const runImport = useCallback(async () => {
     if (!file || inFlightRef.current) return;
@@ -108,7 +117,7 @@ export function FigmaImportModal({
       const projectId = await resolveProjectId();
       if (!projectId) {
         setStatus('error');
-        setError('Could not open a project to import into.');
+        setError(t('figmaImport.noProject'));
         return;
       }
 
@@ -145,7 +154,7 @@ export function FigmaImportModal({
     if (inFlightRef.current) return;
     const trimmed = url.trim();
     if (!FIGMA_URL_RE.test(trimmed)) {
-      setError('Enter a Figma file URL (https://figma.com/file/… or /design/…).');
+      setError(t('figmaImport.invalidUrl'));
       return;
     }
     if (!onFigmaUrl) {
@@ -208,13 +217,13 @@ export function FigmaImportModal({
         exit="exit"
         role="dialog"
         aria-modal="true"
-        aria-label="Import from Figma"
+        aria-label={t('figmaImport.title')}
       >
         <header className={styles.head}>
           <span className={styles.headTitle}>
-            <Icon name="import" size={16} /> Import from Figma
+            <Icon name="import" size={16} /> {t('figmaImport.title')}
           </span>
-          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close" disabled={importing}>
+          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label={t('common.close')} disabled={importing}>
             <Icon name="close" size={18} />
           </button>
         </header>
@@ -233,7 +242,7 @@ export function FigmaImportModal({
                   data-active={mode === 'file'}
                   onClick={() => setMode('file')}
                 >
-                  Upload .fig
+                  {t('figmaImport.tabFile')}
                 </button>
                 <button
                   type="button"
@@ -243,7 +252,7 @@ export function FigmaImportModal({
                   data-active={mode === 'url'}
                   onClick={() => setMode('url')}
                 >
-                  Figma URL
+                  {t('figmaImport.tabUrl')}
                 </button>
               </div>
             ) : null}
@@ -270,11 +279,14 @@ export function FigmaImportModal({
               >
                 <Icon name={file ? 'check' : 'upload'} size={26} className={styles.dropIcon} />
                 <p className={styles.dropTitle}>
-                  {file ? file.name : (<>Drop a <code>.fig</code> here, or <span className={styles.dropLink}>browse</span></>)}
+                  {file
+                    ? file.name
+                    : withSlots(t('figmaImport.dropFile'), {
+                        file: <code>.fig</code>,
+                        browse: <span className={styles.dropLink}>{t('figmaImport.browse')}</span>,
+                      })}
                 </p>
-                <p className={styles.dropHint}>
-                  Decoded on your machine — tokens, components &amp; assets. No Figma account.
-                </p>
+                <p className={styles.dropHint}>{t('figmaImport.decodeHint')}</p>
                 <input
                   ref={inputRef}
                   type="file"
@@ -295,15 +307,13 @@ export function FigmaImportModal({
                   value={url}
                   onChange={(e) => { setUrl(e.target.value); setError(null); }}
                 />
-                <p className={styles.dropHint}>
-                  Runs through the Figma connector (OAuth) and the migration flow.
-                </p>
+                <p className={styles.dropHint}>{t('figmaImport.urlHint')}</p>
               </div>
             )}
 
             <textarea
               className={styles.notes}
-              placeholder="Optional: notes for the build (e.g. 'make it a marketing landing page')"
+              placeholder={t('figmaImport.notesPlaceholder')}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
@@ -312,14 +322,14 @@ export function FigmaImportModal({
             {error ? <p className={styles.error} role="alert">{error}</p> : null}
 
             <footer className={styles.foot}>
-              <Button variant="ghost" onClick={onClose} disabled={importing}>Cancel</Button>
+              <Button variant="ghost" onClick={onClose} disabled={importing}>{t('common.cancel')}</Button>
               {mode === 'file' ? (
                 <Button onClick={() => void runImport()} disabled={!file || importing}>
-                  {importing ? (<><Icon name="spinner" size={14} className={styles.spin} /> Decoding…</>) : 'Import & build'}
+                  {importing ? (<><Icon name="spinner" size={14} className={styles.spin} /> {t('figmaImport.decoding')}</>) : t('figmaImport.submit')}
                 </Button>
               ) : (
                 <Button onClick={() => void submitUrl()} disabled={!url.trim() || importing}>
-                  {importing ? (<><Icon name="spinner" size={14} className={styles.spin} /> {t('figmaImport.creating')}</>) : 'Import & build'}
+                  {importing ? (<><Icon name="spinner" size={14} className={styles.spin} /> {t('figmaImport.creating')}</>) : t('figmaImport.submit')}
                 </Button>
               )}
             </footer>
@@ -334,30 +344,37 @@ export function FigmaImportModal({
 }
 
 function FigmaImportSummary({ result }: { result: FigmaImportResult }) {
+  const t = useT();
   const inv = result.inventory;
+  const stats = [
+    ['figmaImport.nodeCount', inv.nodeCount],
+    ['figmaImport.pageCount', inv.pageCount],
+    ['figmaImport.frameCount', inv.frameCount],
+    ['figmaImport.componentCount', inv.componentCount],
+    ['figmaImport.colorCount', inv.colors.length],
+    ['figmaImport.fontCount', inv.fonts.length],
+    ['figmaImport.assetCount', inv.assetCount],
+  ] as const;
   return (
     <div className={styles.summaryPane}>
       <p className={styles.summaryLead}>
-        <Icon name="check" size={15} /> Imported <strong>{result.label}</strong>
-        {inv.decoded ? '' : ' (assets only — the node tree could not be decoded)'}
+        <Icon name="check" size={15} />{' '}
+        {withSlots(t('figmaImport.imported'), { label: <strong>{result.label}</strong> })}
+        {inv.decoded ? '' : ` ${t('figmaImport.assetsOnly')}`}
       </p>
       <ul className={styles.summaryStats}>
-        <li><strong>{inv.nodeCount}</strong> nodes</li>
-        <li><strong>{inv.pageCount}</strong> pages</li>
-        <li><strong>{inv.frameCount}</strong> frames</li>
-        <li><strong>{inv.componentCount}</strong> components</li>
-        <li><strong>{inv.colors.length}</strong> colors</li>
-        <li><strong>{inv.fonts.length}</strong> fonts</li>
-        <li><strong>{inv.assetCount}</strong> assets</li>
+        {stats.map(([key, count]) => (
+          <li key={key}>{withSlots(t(key), { count: <strong>{count}</strong> })}</li>
+        ))}
       </ul>
       {inv.colors.length ? (
-        <div className={styles.swatches} aria-label="Color tokens">
+        <div className={styles.swatches} aria-label={t('figmaImport.colorTokens')}>
           {inv.colors.slice(0, 16).map((c) => (
             <span key={c} className={styles.swatch} style={{ background: c }} title={c} />
           ))}
         </div>
       ) : null}
-      <p className={styles.summaryFoot}>The prompt is ready in the composer — review and send to build the page.</p>
+      <p className={styles.summaryFoot}>{t('figmaImport.summaryFoot')}</p>
     </div>
   );
 }
