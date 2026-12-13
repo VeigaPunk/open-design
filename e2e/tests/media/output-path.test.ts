@@ -203,6 +203,8 @@ describe('media output path', () => {
           AZURE_API_KEY: '',
           AZURE_OPENAI_API_KEY: '',
           OD_OPENAI_API_KEY: '',
+          // A local e2e daemon never phones the telemetry sink.
+          OPEN_DESIGN_VELA_TELEMETRY: 'off',
           OPENAI_API_KEY: '',
         },
       });

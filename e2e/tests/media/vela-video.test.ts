@@ -19,7 +19,7 @@ import { createSmokeSuite } from '@/vitest/suite';
 type GenerateReceipt = { status: string; taskId: string };
 
 type TaskSnapshot = {
-  error?: { message?: string; nextStep?: string; status?: number } | null;
+  error?: { code?: string; message?: string; nextStep?: string; status?: number } | null;
   file?: { kind?: string; mime?: string; name?: string; size?: number } | null;
   nextSince?: number;
   status: string;
@@ -175,6 +175,23 @@ describe('vela video audio', () => {
       expect(seedanceArgv).toEqual(
         expect.arrayContaining(['--duration', '5', '--ratio', '16:9', '--resolution', '720p', '--no-wait', '--json']),
       );
+
+      // A submit the CLI refuses before a task exists carries its verdict only
+      // on stderr. The task record has to keep the 402 so the client offers
+      // credit instead of a generic "contact support" dead end.
+      const refused = await settle({
+        aspect: '16:9',
+        length: 4,
+        model: MAGI_MODEL,
+        output: 'clips/no-credit.mp4',
+        prompt: 'a paper boat (out-of-credit account)',
+        resolution: '1080p',
+      });
+      await suite.report.json('vela-refusal.json', refused);
+      expect(refused.status).toBe('failed');
+      expect(refused.error?.status).toBe(402);
+      expect(refused.error?.code).toBe('insufficient_balance');
+      expect(refused.error?.nextStep).toBe('add-credit');
     }, {
       env: {
         AMR_HOME: join(suite.scratchDir, 'amr-home'),
@@ -183,6 +200,8 @@ describe('vela video audio', () => {
         OD_OPENAI_API_KEY: '',
         // Poll fast so the fake CLI task settles in milliseconds.
         OD_VELA_VIDEO_POLL_INTERVAL_MS: '50',
+        // A local e2e daemon never phones the telemetry sink.
+        OPEN_DESIGN_VELA_TELEMETRY: 'off',
         OPENAI_API_KEY: '',
         VELA_API_KEY: '',
         VELA_BIN: fake.bin,
@@ -234,6 +253,11 @@ async function createFakeVela(root: string): Promise<FakeVela> {
     "} else if (argv[0] === 'media' && argv[1] === 'models' && argv.includes('--json')) {",
     '  emit(CATALOGUE);',
     "} else if (argv[0] === 'video' && argv[1] === 'gen' && argv.includes('--json')) {",
+    "  if ((flagValue('--prompt') || '').includes('out-of-credit')) {",
+    // The CLI's real billing refusal: no task JSON, only this stderr sentence.
+    "    process.stderr.write('Error: insufficient credits; recharge before retrying (insufficient_balance, HTTP 402)\\n');",
+    '    process.exit(1);',
+    '  }',
     '  let next = 1;',
     '  try {',
     "    next = Number(readFileSync(COUNTER_PATH, 'utf8').trim()) || 1;",
