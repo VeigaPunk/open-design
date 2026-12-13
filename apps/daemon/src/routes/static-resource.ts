@@ -119,7 +119,6 @@ export function registerStaticResourceRoutes(app: Express, ctx: RegisterStaticRe
     RUNTIME_DATA_DIR,
     RUNTIME_DATA_DIR_CANONICAL,
     PROJECT_ROOT,
-    DESIGN_SYSTEMS_DIR,
     USER_DESIGN_SYSTEMS_DIR,
     DESIGN_TEMPLATES_DIR,
     USER_DESIGN_TEMPLATES_DIR,
@@ -1443,17 +1442,24 @@ export function registerStaticResourceRoutes(app: Express, ctx: RegisterStaticRe
     if (req.params.id.startsWith('user:')) {
       return next();
     }
+    // A bare id names a built-in design system, which is never deletable.
+    // User design systems are catalogued and deleted as `user:<dir>` by the
+    // handler in routes/design-systems.ts, which owns the workspace
+    // authorization, team unshare and binding-row cleanup; this handler
+    // therefore never deletes, so a bare id cannot bypass those checks.
     try {
-      const result = await uninstallById(
-        req.params.id,
-        USER_DESIGN_SYSTEMS_DIR,
-        DESIGN_SYSTEMS_DIR,
-        'design-system',
+      const systems = await listAllDesignSystems();
+      if (systems.some((s) => s.source === 'built-in' && s.id === req.params.id)) {
+        return sendApiError(res, 403, 'FORBIDDEN', 'built-in design systems cannot be deleted');
+      }
+      sendApiError(
+        res,
+        404,
+        'NOT_FOUND',
+        'design system not found; user design systems are deleted by their `user:<id>` id',
       );
-      if (!result.ok) return res.status(result.status || 400).json({ error: result.error });
-      res.json({ ok: true });
     } catch (err: any) {
-      res.status(500).json({ error: String(err) });
+      sendApiError(res, 500, 'INTERNAL_ERROR', String(err));
     }
   });
 
