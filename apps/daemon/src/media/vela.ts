@@ -69,6 +69,19 @@ const DEFAULT_VELA_VIDEO_POLL_INTERVAL_MS = 5_000;
 const DEFAULT_VELA_VIDEO_TOTAL_TIMEOUT_MS = 15 * 60_000;
 const VELA_MAX_INPUT_IMAGES = 5;
 const VELA_VIDEO_RATIOS = new Set(['16:9', '9:16', '1:1']);
+/**
+ * Vela video models whose output carries generated audio even when the account
+ * catalogue does not publish an `audio` capability envelope for them.
+ *
+ * `vela video gen` always serialises `generate_audio`: CLI 0.1.8 sends
+ * `false` when `--generate-audio` is absent (no `omitempty` on the field) and
+ * 0.1.13 omits it. Magi-2 rejects an explicit `false` with
+ * `invalid_request`, so omitting the flag made every magi-2 submission fail
+ * before a task existed. Asking for audio is also what the model does on its
+ * own, so the flag states the truth instead of leaning on a server default the
+ * CLI cannot express.
+ */
+const VELA_AUDIO_VIDEO_MODELS: Record<string, true> = { 'magi-2': true };
 
 /** The installed local media runtime predates Vela's media command surface. */
 export const VELA_MEDIA_CLI_INCOMPATIBLE_CODE = 'MEDIA_CLI_INCOMPATIBLE';
@@ -572,6 +585,13 @@ const VELA_SAFETY_SUBJECTS: readonly string[] = [
  */
 export class VelaMediaError extends Error {
   readonly code: string;
+  /**
+   * Upstream HTTP status when the CLI named one. The media task record copies
+   * `err.status` into its snapshot, and that record defaults a missing status
+   * to 400 — so a billing refusal that stays statusless reads to every
+   * consumer as "the request was invalid".
+   */
+  readonly status: number | undefined;
   readonly subject: VelaSafetySubject | undefined;
   readonly retryable: boolean | undefined;
 
@@ -579,6 +599,7 @@ export class VelaMediaError extends Error {
     message: string,
     detail: {
       code: string;
+      status?: number | undefined;
       subject?: VelaSafetySubject | undefined;
       retryable?: boolean | undefined;
     },
@@ -586,6 +607,7 @@ export class VelaMediaError extends Error {
     super(message);
     this.name = 'VelaMediaError';
     this.code = detail.code;
+    this.status = detail.status;
     this.subject = detail.subject;
     this.retryable = detail.retryable;
   }
@@ -639,6 +661,28 @@ export function velaMediaErrorFromFailure(
     subject: safetySubject(parsed.error.subject),
     retryable,
   });
+}
+
+/**
+ * The CLI's own failure verdict: `Error: … (insufficient_balance, HTTP 402)`.
+ *
+ * `video gen` is the one media command that can fail before a task exists, so
+ * its verdict never reaches stdout and `velaMediaErrorFromFailure` has nothing
+ * to read. The parenthesised `(code, HTTP status)` sentence is the only
+ * machine-readable part of stderr, and dropping it turns a billing refusal
+ * into an unclassified 400 that offers "contact support" instead of credit.
+ */
+const VELA_CLI_VERDICT_RE = /\(([A-Za-z][A-Za-z0-9_]*),\s*HTTP\s+([1-5]\d\d)\)/;
+
+function velaCliVerdictFromStderr(error: unknown, label: string): VelaMediaError | undefined {
+  const stderr = velaCommandStderr(error).trim();
+  const match = VELA_CLI_VERDICT_RE.exec(stderr);
+  if (!match) return undefined;
+  const sentence = stderr.split(/\r?\n/).at(-1)?.replace(/^Error:\s*/, '').trim();
+  return new VelaMediaError(
+    sentence ? `Vela ${label} failed: ${sentence}` : `Vela ${label} failed with ${match[1]}`,
+    { code: match[1]!, status: Number(match[2]) },
+  );
 }
 
 export async function renderVelaVideo(
@@ -745,14 +789,20 @@ export async function renderVelaVideo(
       ...(matchedResolution ? ['--resolution', matchedResolution] : []),
       ...(input.length == null ? [] : ['--duration', String(input.length)]),
       ...(firstFrame ? ['--first-frame', firstFrame.abs] : []),
-      ...references.flatMap((image) => ['--ref', image.abs]),
+      ...(references.flatMap((image) => ['--ref', image.abs])),
+      ...(modelEntry.hasAudio ? ['--generate-audio'] : []),
       '--no-wait',
       '--json',
     ];
-    const submitStdout = await runCommand(submitArgs, {
-      ...velaWorkspaceCommandOptions(input.workspaceId),
-      timeoutMs: VELA_VIDEO_SUBMIT_TIMEOUT_MS,
-    });
+    let submitStdout: string;
+    try {
+      submitStdout = await runCommand(submitArgs, {
+        ...velaWorkspaceCommandOptions(input.workspaceId),
+        timeoutMs: VELA_VIDEO_SUBMIT_TIMEOUT_MS,
+      });
+    } catch (error) {
+      throw velaCliVerdictFromStderr(error, 'video gen') ?? error;
+    }
     const submitted = parseJsonObject(submitStdout, 'video gen');
     const taskId = nonEmptyString(submitted.task_id);
     if (!taskId) throw new Error('Vela video gen response is missing task_id');
@@ -763,13 +813,18 @@ export async function renderVelaVideo(
       await wait(Math.min(pollIntervalMs, Math.max(1, totalTimeoutMs - (Date.now() - startedAt))));
       if (Date.now() - startedAt >= totalTimeoutMs) break;
 
-      const pollStdout = await runCommand(
-        ['video', 'get', taskId, '--output', outputPath, '--json'],
-        {
-          ...velaWorkspaceCommandOptions(input.workspaceId),
-          timeoutMs: pollCommandTimeoutMs,
-        },
-      );
+      let pollStdout: string;
+      try {
+        pollStdout = await runCommand(
+          ['video', 'get', taskId, '--output', outputPath, '--json'],
+          {
+            ...velaWorkspaceCommandOptions(input.workspaceId),
+            timeoutMs: pollCommandTimeoutMs,
+          },
+        );
+      } catch (error) {
+        throw velaCliVerdictFromStderr(error, 'video get') ?? error;
+      }
       const task = parseJsonObject(pollStdout, 'video get');
       const returnedTaskId = nonEmptyString(task.task_id);
       if (returnedTaskId !== taskId) {
@@ -973,7 +1028,9 @@ function parseVelaMediaCatalogueResponse(stdout: string): VelaMediaCatalogueSnap
         && capabilities.max_input_images >= 0
           ? capabilities.max_input_images
           : null;
-      const hasAudio = capabilities != null && isRecord(capabilities.audio);
+      const hasAudio =
+        (capabilities != null && isRecord(capabilities.audio))
+        || VELA_AUDIO_VIDEO_MODELS[wire] === true;
 
       videoEntries.push({
         model: wire,
