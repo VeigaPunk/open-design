@@ -1,0 +1,17 @@
+{
+  "skill_name": "aft-captions",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "Caption this interview recording.",
+      "expected_output": "Turn a recording into a checked transcript, a caption file, and styled on-screen captions. Uses the AFT virtual microphone on Linux when a speech tool only accepts a mic.",
+      "assertions": [
+        "Unclear speech is marked and not guessed",
+        "Captions have at most two lines",
+        "Cue times do not overlap",
+        "aft stop runs after any aft start",
+        "Changing the microphone needs user approval"
+      ]
+    }
+  ]
+}

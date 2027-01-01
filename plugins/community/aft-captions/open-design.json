@@ -1,0 +1,120 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-aft-captions",
+  "title": "AFT Captions",
+  "version": "0.1.0",
+  "description": "Turn a recording into a checked transcript, a caption file, and styled on-screen captions. Uses the AFT virtual microphone on Linux when a speech tool only accepts a mic.",
+  "description_i18n": {
+    "en": "Turn a recording into a checked transcript, a caption file, and styled on-screen captions. Uses the AFT virtual microphone on Linux when a speech tool only accepts a mic.",
+    "zh-CN": "把录音或视频变成校对过的文字稿、字幕文件和带样式的屏幕字幕。在 Linux 上，如果语音工具只接受麦克风，可使用 AFT 虚拟麦克风。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/VeigaPunk/allience-frontier-transcription",
+  "tags": [
+    "community",
+    "import",
+    "captions",
+    "transcript",
+    "accessibility",
+    "video",
+    "audio",
+    "linux"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "tune-collab",
+    "mode": "video",
+    "platform": "desktop",
+    "scenario": "media",
+    "useCase": {
+      "query": {
+        "en": "Make captions for {{media}}. Style: {{style}}.",
+        "zh-CN": "为 {{media}} 制作字幕。风格：{{style}}。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./examples/sample/README.md",
+          "title": "AFT Captions sample"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "file-read",
+        "file-write",
+        "live-artifact",
+        "critique-theater"
+      ],
+      "assets": [
+        "./references",
+        "./examples"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "transcribe",
+          "atoms": [
+            "file-read",
+            "file-write"
+          ]
+        },
+        {
+          "id": "design",
+          "atoms": [
+            "file-write",
+            "live-artifact"
+          ]
+        },
+        {
+          "id": "critique",
+          "atoms": [
+            "critique-theater"
+          ],
+          "repeat": true,
+          "until": "critique.score>=4 || iterations>=3"
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "media",
+        "type": "string",
+        "required": true,
+        "label": "Recording or transcript",
+        "placeholder": "talk.mp4"
+      },
+      {
+        "name": "style",
+        "type": "string",
+        "required": false,
+        "label": "Caption style",
+        "placeholder": "large, calm, bottom center",
+        "default": "clear and readable, bottom center"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write",
+      "bash"
+    ]
+  }
+}
