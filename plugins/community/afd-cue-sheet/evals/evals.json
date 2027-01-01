@@ -1,0 +1,17 @@
+{
+  "skill_name": "afd-cue-sheet",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "Time our launch video to this track.",
+      "expected_output": "Analyze a soundtrack and turn it into a timed cue sheet for motion design, so cuts and movement land on real moments in the audio.",
+      "assertions": [
+        "Each cue has a time and a source label",
+        "Estimated times are not presented as measured",
+        "Movement is offset so that it ends on the cue",
+        "Recording needs user approval",
+        "Nothing plays automatically"
+      ]
+    }
+  ]
+}
