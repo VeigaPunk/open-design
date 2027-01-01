@@ -1,0 +1,17 @@
+{
+  "skill_name": "tower-screen-set",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "Design search, doctor profile, booking, and confirmation for a clinic app.",
+      "expected_output": "Design several connected screens at once: one shared contract, one owner per screen, and a final pass that checks they work as one product.",
+      "assertions": [
+        "contract.md is written before the screens",
+        "Each screen file has one owner",
+        "Names, dates, and prices match on every screen",
+        "Links between screens work",
+        "shared.css is the only source of shared styles"
+      ]
+    }
+  ]
+}
