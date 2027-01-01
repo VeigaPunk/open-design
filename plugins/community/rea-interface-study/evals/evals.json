@@ -1,0 +1,16 @@
+{
+  "skill_name": "rea-interface-study",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "Study how the command palette works in our desktop app and build a prototype.",
+      "expected_output": "Study how a feature in an app or website behaves, using evidence from REA, then build an original prototype of the pattern.",
+      "assertions": [
+        "Permission to study the target is confirmed",
+        "Each finding has a source and a label",
+        "No logo, copy, icon, or source code from the target is in the prototype",
+        "Installing REA requires user approval"
+      ]
+    }
+  ]
+}

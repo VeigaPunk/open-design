@@ -194,6 +194,37 @@
         "design-to-code"
       ],
       "description": "Package a finished design as a build brief with files, tokens, states, and acceptance checks, ready to open in the OMP coding agent."
+    },
+    {
+      "name": "community/rea-interface-study",
+      "title": "REA Interface Study",
+      "version": "0.1.0",
+      "source": "github:nexu-io/open-design@main/plugins/community/rea-interface-study",
+      "publisher": {
+        "id": "veigapunk",
+        "github": "VeigaPunk",
+        "url": "https://github.com/VeigaPunk"
+      },
+      "homepage": "https://github.com/morluto/rea",
+      "license": "MIT",
+      "capabilitiesSummary": [
+        "prompt:inject",
+        "fs:read",
+        "fs:write",
+        "mcp",
+        "bash",
+        "network"
+      ],
+      "tags": [
+        "community",
+        "import",
+        "research",
+        "interaction",
+        "prototype",
+        "reverse-engineering",
+        "rea"
+      ],
+      "description": "Study how a feature in an app or website behaves, using evidence from REA, then build an original prototype of the pattern."
     }
   ]
 }
