@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales, January to June 2026</title>
+<style>
+  :root { --paper:#f4f5f1; --ink:#1d2420; --soft:#59645d; --line:#cfd5ce; --strong:#0b6b50; --quiet:#a9b8af; --warn:#8a3b12; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif; font-variant-numeric:tabular-nums; }
+  main { max-width:1040px; margin:0 auto; padding:44px 28px 72px; }
+  h1 { font-size:clamp(30px,4.6vw,50px); line-height:1.1; letter-spacing:-.02em; margin:0 0 14px; max-width:19ch; text-wrap:balance; }
+  h2 { font-size:20px; line-height:1.3; margin:0 0 16px; }
+  p { margin:0; }
+  .lede { max-width:60ch; color:var(--soft); }
+  .grid { display:grid; grid-template-columns:3fr 2fr; gap:56px; margin-top:48px; }
+  svg { display:block; width:100%; height:auto; overflow:visible; }
+  svg text { font-size:14px; fill:var(--ink); }
+  .shop { display:grid; grid-template-columns:72px 1fr 76px; gap:12px; align-items:center; margin-bottom:14px; }
+  .bar { height:24px; background:var(--quiet); }
+  .shop:first-child .bar { background:var(--strong); }
+  .shop span:last-child { text-align:right; }
+  .status { margin-top:56px; padding-top:28px; border-top:2px solid var(--ink); display:grid; grid-template-columns:2fr 3fr; gap:56px; }
+  dl { margin:0; } dl div { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line); }
+  dd { margin:0; font-weight:600; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th,td { text-align:left; padding:8px 12px 8px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  .reason { color:var(--warn); }
+  .trace { margin-top:28px; color:var(--soft); font-size:15px; }
+  .scroll { overflow-x:auto; }
+  @media (max-width:760px) { main { padding:32px 18px 48px; } .grid,.status { grid-template-columns:1fr; gap:40px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="answer"></h1>
+  <p class="lede" id="detail"></p>
+  <div class="grid">
+    <section><h2>Sales by month, in euros</h2><svg id="months" viewBox="0 0 600 290" role="img"></svg></section>
+    <section><h2 id="shopTitle">June compared with January</h2><div id="shops"></div><p class="lede" id="shopNote"></p></section>
+  </div>
+  <div class="status">
+    <section><h2>Every row, accounted for</h2><dl id="counts"></dl></section>
+    <section><h2>Rows left out</h2><div class="scroll"><table><thead><tr><th scope="col">Order</th><th scope="col">Value</th><th scope="col">Reason</th></tr></thead><tbody id="out"></tbody></table></div>
+      <p class="trace" id="trace"></p></section>
+  </div>
+</main>
+<script type="text/csv" id="csv">order,date,shop,amount
+1001,2026-01-03,Lisbon,96.21
+1002,2026-01-10,Lisbon,89.05
+1003,2026-01-17,Lisbon,109.75
+1004,2026-01-24,Lisbon,85.80
+1005,2026-01-03,Porto,75.32
+1006,2026-01-10,Porto,70.26
+1007,2026-01-17,Porto,61.12
+1008,2026-01-24,Porto,74.47
+1009,2026-01-03,Online,61.53
+1010,2026-01-10,Online,73.50
+1011,2026-01-17,Online,62.51
+1012,2026-01-24,Online,63.14
+1013,2026-02-03,Lisbon,101.34
+1014,2026-02-10,Lisbon,118.16
+1015,2026-02-17,Lisbon,88.77
+1016,2026-02-24,Lisbon,92.93
+1017,2026-02-03,Porto,77.25
+1018,2026/02/10,Porto,86.66
+1019,2026-02-17,Porto,75.77
+1020,2026-02-24,Porto,70.46
+1021,2026-02-03,Online,102.38
+1022,2026-02-10,Online,70.40
+1023,2026-02-17,Online,98.33
+1024,2026-02-24,Online,78.76
+1025,2026-03-03,Lisbon,90.49
+1026,2026-03-10,Lisbon,89.37
+1027,2026-03-17,Lisbon,97.42
+1028,2026-03-24,Lisbon,118.84
+1029,2026-03-03,Porto,63.46
+1030,2026-03-10,Porto,75.12
+1031,2026-03-17,Porto,76.79
+1032,2026-03-24,Porto,69.04
+1033,2026-03-03,Online,98.34
+1034,2026-03-10,Online,79.62
+1035,2026-03-17,Online,79.50
+1036,2026-03-24,Online,85.15
+1037,2026-04-03,Lisbon,114.19
+1038,2026-04-10,Lisbon,103.42
+1039,2026-04-17,Lisbon,98.58
+1040,2026-04-24,Lisbon,110.14
+1041,2026-04-03,Porto,n/a
+1042,2026-04-10,Porto,66.23
+1043,2026-04-17,Porto,80.48
+1044,2026-04-24,Porto,77.73
+1045,2026-04-03,Online,96.05
+1046,2026-04-10,Online,110.19
+1047,2026-04-17,Online,108.08
+1048,2026-04-24,Online,123.06
+1049,2026-05-03,Lisbon,117.37
+1050,2026-05-10,Lisbon,98.38
+1051,2026-05-17,Lisbon,128.15
+1052,2026-05-24,Lisbon,91.08
+1053,2026-05-03,Porto,68.92
+1054,2026-05-10,Porto,78.58
+1055,2026-05-17,Porto,61.33
+1056,2026-05-32,Porto,70.94
+1057,2026-05-03,Online,95.84
+1058,2026-05-10,Online,125.41
+1059,2026-05-17,Online,129.93
+1060,2026-05-24,Online,120.93
+1061,2026-06-03,Lisbon,124.80
+1062,2026-06-10,Lisbon,100.42
+1063,2026-06-17,Lisbon,116.98
+1064,2026-06-24,Lisbon,112.60
+1065,2026-06-03,Porto,72.75
+1066,2026-06-10,Porto,69.26
+1067,2026-06-17,Porto,80.09
+1068,2026-06-24,Porto,83.04
+1069,2026-06-03,Online,126.67
+1070,2026-06-10,Online,136.40
+1071,2026-06-17,Online,105.51
+1072,2026-06-24,Online,138.32
+1031,2026-03-17,Porto,76.79</script>
+<script>
+  const lines = document.getElementById('csv').textContent.trim().split('\n').slice(1);
+  const seen = new Set(), used = [], out = []; let duplicates = 0;
+  for (const line of lines) {
+    const [order, rawDate, shop, rawAmount] = line.split(',');
+    if (seen.has(order)) { duplicates++; out.push([order, line.split(',').slice(1).join(', '), 'duplicate order number']); continue; }
+    seen.add(order);
+    const date = rawDate.replaceAll('/', '-'), d = new Date(date + 'T00:00:00Z');
+    if (isNaN(d) || d.toISOString().slice(0, 10) !== date) { out.push([order, rawDate, 'not a real date']); continue; }
+    const cents = Math.round(Number(rawAmount) * 100);
+    if (!Number.isFinite(cents)) { out.push([order, rawAmount, 'amount is not a number']); continue; }
+    used.push({ order, rawDate, month: d.getUTCMonth(), shop, cents });
+  }
+  const sum = (rows, key) => rows.reduce((m, r) => (m[r[key]] = (m[r[key]] || 0) + r.cents, m), {});
+  const euro = c => '€' + (c / 100).toLocaleString('en-GB', { maximumFractionDigits: 0 });
+  const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
+  const byMonth = sum(used, 'month'), total = used.reduce((a, r) => a + r.cents, 0);
+  const check = Object.values(sum(used, 'shop')).reduce((a, b) => a + b, 0);
+  const change = Math.round((byMonth[5] / byMonth[0] - 1) * 100);
+  const jan = sum(used.filter(r => r.month === 0), 'shop'), jun = sum(used.filter(r => r.month === 5), 'shop');
+  const diffs = Object.keys(jan).map(s => [s, jun[s] - jan[s]]).sort((a, b) => b[1] - a[1]);
+  const $ = id => document.getElementById(id);
+  $('answer').textContent = `June sales were ${Math.abs(change)}% ${change >= 0 ? 'above' : 'below'} January`;
+  $('detail').textContent = `${euro(total)} from ${used.length} orders, January to June 2026. ${diffs[0][0]} changed the most. Sample data.`;
+  const max = Math.max(...Object.values(byMonth));
+  $('months').setAttribute('aria-label', names.map((n, i) => `${n} ${euro(byMonth[i])}`).join(', '));
+  $('months').innerHTML = names.map((n, i) => { const h = byMonth[i] / max * 220, x = i * 102;
+    return `<rect x="${x}" y="${250 - h}" width="78" height="${h}" fill="${i === 5 ? '#0b6b50' : '#a9b8af'}"/><text x="${x + 39}" y="${240 - h}" text-anchor="middle">${euro(byMonth[i])}</text><text x="${x + 39}" y="276" text-anchor="middle">${n}</text>`; }).join('');
+  const big = Math.max(...diffs.map(d => Math.abs(d[1])));
+  $('shops').innerHTML = diffs.map(([s, d]) => `<div class="shop"><span>${s}</span><span><div class="bar" style="width:${Math.max(2, Math.abs(d) / big * 100)}%"></div></span><span>${d < 0 ? '−' : '+'}${euro(Math.abs(d))}</span></div>`).join('');
+  $('shopNote').textContent = 'Bar length shows the size of the change.';
+  const rejected = out.length - duplicates;
+  $('counts').innerHTML = [['Rows in file', lines.length], ['Used', used.length], ['Rejected', rejected], ['Duplicates removed', duplicates], ['Second total matches', check === total && used.length + rejected + duplicates === lines.length ? 'yes' : 'no']].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('out').innerHTML = out.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="reason">${r[2]}</td></tr>`).join('');
+  const odd = used.find(r => r.rawDate.includes('/'));
+  $('trace').textContent = `Traced record: order ${odd.order} has the date ${odd.rawDate}. It was read as 10 February and its €${(odd.cents / 100).toFixed(2)} is in the February column.`;
+</script>
+</body>
+</html>

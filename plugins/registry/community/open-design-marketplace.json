@@ -225,6 +225,34 @@
         "chat"
       ],
       "description": "Design an AI answer screen people can check: numbered citations, readable sources, clear progress, and honest failure states."
+    },
+    {
+      "name": "community/data-first-dashboard",
+      "title": "Data-First Dashboard",
+      "version": "0.1.0",
+      "source": "github:nexu-io/open-design@main/plugins/community/data-first-dashboard",
+      "publisher": {
+        "id": "veigapunk",
+        "github": "VeigaPunk",
+        "url": "https://github.com/VeigaPunk"
+      },
+      "homepage": "https://github.com/VeigaPunk/eurekabutwwkd",
+      "license": "MIT",
+      "capabilitiesSummary": [
+        "prompt:inject",
+        "fs:read",
+        "fs:write"
+      ],
+      "tags": [
+        "community",
+        "create",
+        "live-artifact",
+        "dashboard",
+        "data",
+        "report",
+        "verification"
+      ],
+      "description": "Build a dashboard from the data up: inspect the real file, trace one record to the screen, and show rejected rows instead of hiding them."
     }
   ]
 }

@@ -1,0 +1,123 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-data-first-dashboard",
+  "title": "Data-First Dashboard",
+  "version": "0.1.0",
+  "description": "Build a dashboard from the data up: inspect the real file, trace one record to the screen, and show rejected rows instead of hiding them.",
+  "description_i18n": {
+    "en": "Build a dashboard from the data up: inspect the real file, trace one record to the screen, and show rejected rows instead of hiding them.",
+    "zh-CN": "从数据出发构建仪表盘：检查真实文件，把一条记录追踪到屏幕，并显示而不是隐藏被拒绝的行。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/VeigaPunk/eurekabutwwkd",
+  "tags": [
+    "community",
+    "create",
+    "live-artifact",
+    "dashboard",
+    "data",
+    "report",
+    "verification"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "new-generation",
+    "mode": "live-artifact",
+    "platform": "desktop",
+    "scenario": "operations",
+    "preview": {
+      "type": "html",
+      "entry": "./example.html",
+      "motion": "scroll"
+    },
+    "useCase": {
+      "query": {
+        "en": "Build a dashboard from {{data}} that answers: {{question}}",
+        "zh-CN": "根据 {{data}} 构建仪表盘，回答这个问题：{{question}}"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./example.html",
+          "title": "Sales dashboard with a traced total"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "file-read",
+        "todo-write",
+        "file-write",
+        "live-artifact",
+        "critique-theater"
+      ],
+      "assets": [
+        "./references",
+        "./example.html"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "inspect",
+          "atoms": [
+            "file-read",
+            "todo-write"
+          ]
+        },
+        {
+          "id": "generate",
+          "atoms": [
+            "file-write",
+            "live-artifact"
+          ]
+        },
+        {
+          "id": "critique",
+          "atoms": [
+            "critique-theater"
+          ],
+          "repeat": true,
+          "until": "critique.score>=4 || iterations>=3"
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "data",
+        "type": "string",
+        "required": true,
+        "label": "Data file",
+        "placeholder": "orders.csv"
+      },
+      {
+        "name": "question",
+        "type": "string",
+        "required": true,
+        "label": "Main question",
+        "placeholder": "Are sales growing, and where?"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write"
+    ]
+  }
+}

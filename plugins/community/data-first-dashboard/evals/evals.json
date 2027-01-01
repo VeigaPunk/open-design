@@ -1,0 +1,17 @@
+{
+  "skill_name": "data-first-dashboard",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "Build a dashboard from orders.csv that answers: are sales growing?",
+      "expected_output": "Build a dashboard from the data up: inspect the real file, trace one record to the screen, and show rejected rows instead of hiding them.",
+      "assertions": [
+        "data-notes.md exists and describes the real file",
+        "One ordinary and one awkward row are traced to the screen",
+        "Used, rejected, and duplicate rows add up to the file total",
+        "Rejected rows are visible in the dashboard",
+        "Each headline number is calculated a second way"
+      ]
+    }
+  ]
+}
