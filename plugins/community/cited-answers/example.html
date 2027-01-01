@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answer with sources</title>
+<style>
+  :root { --bg:#fbfbf8; --ink:#111212; --soft:#5b5e5a; --line:#dcdcd5; --mark:#e8ecfe; --blue:#2438b8; --bad:#a2271b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  :focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+  .page { max-width:1060px; margin:0 auto; padding:28px 24px 72px; display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:56px; }
+  nav { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; gap:4px 18px; padding-bottom:12px; border-bottom:1px solid var(--line); font-size:15px; color:var(--soft); }
+  nav button { min-height:44px; background:none; border:0; border-bottom:3px solid transparent; padding:0 2px; }
+  nav [aria-pressed=true] { color:var(--ink); border-color:var(--blue); }
+  h1 { font-size:clamp(28px,4vw,40px); line-height:1.15; letter-spacing:-.02em; margin:0 0 20px; text-wrap:balance; }
+  #answer p { margin:0 0 18px; max-width:62ch; }
+  .cite { display:inline-grid; place-items:center; min-width:26px; height:26px; margin:0 1px 0 3px; padding:0 6px; border:0; border-radius:7px; background:var(--mark); color:var(--blue); font-size:14px; font-weight:650; line-height:1; vertical-align:2px; }
+  .cite[aria-pressed=true] { background:var(--blue); color:#fff; }
+  #state { min-height:1.6em; margin:0 0 14px; color:var(--soft); }
+  #state.bad { color:var(--bad); }
+  .act { min-height:46px; padding:0 18px; border:1px solid var(--ink); border-radius:10px; background:none; margin:0 8px 8px 0; }
+  .act.main { background:var(--ink); color:#fff; }
+  .by { color:var(--soft); font-size:15px; margin:20px 0 0; }
+  h2 { font-size:18px; margin:0 0 8px; }
+  ol { list-style:none; margin:0; padding:0; }
+  .source { padding:14px 12px; margin:0 -12px; border-radius:10px; }
+  .source + .source { margin-top:4px; }
+  .source.on { background:var(--mark); }
+  .source a { color:var(--ink); font-weight:600; line-height:1.35; text-underline-offset:3px; overflow-wrap:anywhere; }
+  .source p { margin:4px 0 0; color:var(--soft); font-size:15px; line-height:1.45; }
+  [hidden] { display:none !important; }
+  @media (max-width:820px) { .page { grid-template-columns:1fr; gap:32px; padding:16px 18px 48px; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <nav aria-label="Preview a state"><span>Preview:</span>
+    <button type="button" data-view="done" aria-pressed="true">Answered</button><button type="button" data-view="work" aria-pressed="false">Searching</button><button type="button" data-view="stop" aria-pressed="false">Stopped</button><button type="button" data-view="none" aria-pressed="false">No sources</button>
+  </nav>
+  <main>
+    <h1>Why are there two high tides a day?</h1>
+    <p id="state" role="status"></p>
+    <div id="answer">
+      <p>The Moon's gravity makes the oceans bulge on two sides of Earth: the side facing the Moon and the side facing away. As Earth turns, most coasts pass through both bulges.<button class="cite" type="button" data-s="1" aria-label="Source 1: NASA Science">1</button></p>
+      <p data-rest>High tides come about 12 hours and 25 minutes apart, not 12 hours exactly. The Moon moves along its orbit while Earth turns, so Earth needs an extra 50 minutes each day to catch up.<button class="cite" type="button" data-s="2" aria-label="Source 2: NOAA, the lunar day">2</button></p>
+      <p data-rest>The Sun matters too. Its tides are about half as large as the Moon's. The two add up at new and full moon, and partly cancel a week later.<button class="cite" type="button" data-s="3" aria-label="Source 3: NOAA, tidal variations">3</button></p>
+      <p data-rest>Not every coast follows this pattern. NOAA notes that there are exceptions.<button class="cite" type="button" data-s="2" aria-label="Source 2: NOAA, the lunar day">2</button></p>
+    </div>
+    <div id="actions"></div>
+    <p class="by" id="by">Sample answer, written for this preview and checked against the three sources.</p>
+  </main>
+  <aside id="sources">
+    <h2>Sources</h2>
+    <ol>
+      <li class="source" id="s1" tabindex="-1"><a href="https://science.nasa.gov/moon/tides/">Tides</a><p>NASA Science<br>6 June 2023</p></li>
+      <li class="source" id="s2" tabindex="-1"><a href="https://oceanservice.noaa.gov/education/tutorial_tides/tides05_lunarday.html">Frequency of Tides: The Lunar Day</a><p>NOAA National Ocean Service<br>Date not shown on the page</p></li>
+      <li class="source" id="s3" tabindex="-1"><a href="https://oceanservice.noaa.gov/education/tutorial_tides/tides06_variations.html">Tidal Variations: The Influence of Position and Distance</a><p>NOAA National Ocean Service<br>Date not shown on the page</p></li>
+    </ol>
+  </aside>
+</div>
+<script>
+  const $ = id => document.getElementById(id), rest = document.querySelectorAll('[data-rest]');
+  const views = {
+    done: { text: '', answer: 1, rest: 1, sources: 1, actions: ['Copy answer', 'Ask again'] },
+    work: { text: 'Reading 3 sources', answer: 0, rest: 0, sources: 0, actions: ['Stop'] },
+    stop: { text: 'You stopped this answer. It is incomplete.', answer: 1, rest: 0, sources: 1, actions: ['Retry', 'Copy partial answer'] },
+    none: { text: 'No reliable source was found, so there is no answer. Try a more specific question.', bad: 1, answer: 0, rest: 0, sources: 0, actions: ['Edit question'] }
+  };
+  function show(name) {
+    const v = views[name];
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === name));
+    $('state').textContent = v.text; $('state').className = v.bad ? 'bad' : ''; $('state').hidden = !v.text;
+    $('answer').hidden = !v.answer; rest.forEach(p => p.hidden = !v.rest); $('sources').hidden = !v.sources; $('by').hidden = name !== 'done';
+    $('s2').hidden = $('s3').hidden = !v.rest;
+    $('actions').replaceChildren(...v.actions.map((label, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'act' + (i ? '' : ' main'); b.textContent = label; b.onclick = () => act(label, b); return b; }));
+    select(null);
+  }
+  function select(n) {
+    document.querySelectorAll('.cite').forEach(c => c.setAttribute('aria-pressed', c.dataset.s === n));
+    document.querySelectorAll('.source').forEach(s => s.classList.toggle('on', s.id === 's' + n));
+  }
+  async function act(label, b) {
+    if (label === 'Stop') return show('stop');
+    if (label === 'Retry' || label === 'Ask again') { show('work'); return setTimeout(() => { if (document.querySelector('[data-view=work]').getAttribute('aria-pressed') === 'true') show('done'); }, 1600); }
+    if (label === 'Edit question') return show('done');
+    try { await navigator.clipboard.writeText($('answer').innerText); b.textContent = 'Copied'; } catch { b.textContent = 'Copy is blocked here'; }
+  }
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
+  document.querySelectorAll('.cite').forEach(c => c.onclick = () => { select(c.dataset.s); $('s' + c.dataset.s).scrollIntoView({ block: 'nearest' }); });
+  show('done');
+</script>
+</body>
+</html>

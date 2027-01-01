@@ -196,6 +196,35 @@
         "minimal"
       ],
       "description": "Design a calm, text-first mobile app for finding and reading: true black, one typeface, one search bar, and no account or feed."
+    },
+    {
+      "name": "community/cited-answers",
+      "title": "Cited Answers",
+      "version": "0.1.0",
+      "source": "github:nexu-io/open-design@main/plugins/community/cited-answers",
+      "publisher": {
+        "id": "veigapunk",
+        "github": "VeigaPunk",
+        "url": "https://github.com/VeigaPunk"
+      },
+      "homepage": "https://github.com/VeigaPunk/search-apk",
+      "license": "MIT",
+      "capabilitiesSummary": [
+        "prompt:inject",
+        "fs:read",
+        "fs:write"
+      ],
+      "tags": [
+        "community",
+        "create",
+        "prototype",
+        "mobile",
+        "ai-product",
+        "search",
+        "citations",
+        "chat"
+      ],
+      "description": "Design an AI answer screen people can check: numbered citations, readable sources, clear progress, and honest failure states."
     }
   ]
 }

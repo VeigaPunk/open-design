@@ -1,0 +1,17 @@
+{
+  "skill_name": "cited-answers",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "Design a cited answer screen for a legal research assistant.",
+      "expected_output": "Design an AI answer screen people can check: numbered citations, readable sources, clear progress, and honest failure states.",
+      "assertions": [
+        "Each marker sits next to the claim it supports",
+        "Every source has a title and publisher",
+        "Sources are real or clearly labeled as sample data",
+        "Stopped and failed states keep partial text",
+        "Markers can be used by keyboard"
+      ]
+    }
+  ]
+}
