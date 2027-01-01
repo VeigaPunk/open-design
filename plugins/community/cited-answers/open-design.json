@@ -1,0 +1,124 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-cited-answers",
+  "title": "Cited Answers",
+  "version": "0.1.0",
+  "description": "Design an AI answer screen people can check: numbered citations, readable sources, clear progress, and honest failure states.",
+  "description_i18n": {
+    "en": "Design an AI answer screen people can check: numbered citations, readable sources, clear progress, and honest failure states.",
+    "zh-CN": "设计可核查的 AI 回答界面：编号引用、清晰的来源、明确的进度以及坦诚的失败状态。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/VeigaPunk/search-apk",
+  "tags": [
+    "community",
+    "create",
+    "prototype",
+    "mobile",
+    "ai-product",
+    "search",
+    "citations",
+    "chat"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "new-generation",
+    "mode": "prototype",
+    "platform": "mobile",
+    "scenario": "ai-product",
+    "preview": {
+      "type": "html",
+      "entry": "./example.html",
+      "motion": "scroll"
+    },
+    "useCase": {
+      "query": {
+        "en": "Design a cited answer screen for {{product}}. Sample question: {{question}}.",
+        "zh-CN": "为 {{product}} 设计带引用的回答界面。示例问题：{{question}}。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./example.html",
+          "title": "Answer screen with numbered sources"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "todo-write",
+        "file-write",
+        "live-artifact",
+        "critique-theater"
+      ],
+      "assets": [
+        "./references",
+        "./example.html"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "plan",
+          "atoms": [
+            "todo-write"
+          ]
+        },
+        {
+          "id": "generate",
+          "atoms": [
+            "file-write",
+            "live-artifact"
+          ]
+        },
+        {
+          "id": "critique",
+          "atoms": [
+            "critique-theater"
+          ],
+          "repeat": true,
+          "until": "critique.score>=4 || iterations>=3"
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "product",
+        "type": "string",
+        "required": false,
+        "label": "Product",
+        "placeholder": "a legal research assistant",
+        "default": "a research assistant"
+      },
+      {
+        "name": "question",
+        "type": "string",
+        "required": false,
+        "label": "Sample question",
+        "placeholder": "How do tides work?",
+        "default": "How do tides work?"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write"
+    ]
+  }
+}
