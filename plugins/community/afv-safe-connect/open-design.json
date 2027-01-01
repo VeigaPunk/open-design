@@ -1,0 +1,116 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-afv-safe-connect",
+  "title": "AFV Safe Connect",
+  "version": "0.1.0",
+  "description": "Connect a prototype to a real API without exposing the key: credentials stay in 1Password and out of the chat, the code, and the exported page.",
+  "description_i18n": {
+    "en": "Connect a prototype to a real API without exposing the key: credentials stay in 1Password and out of the chat, the code, and the exported page.",
+    "zh-CN": "把原型连接到真实 API 而不泄露密钥：凭据保存在 1Password 中，不会出现在聊天、代码或导出的页面里。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/VeigaPunk/ds4cc-marketplace/tree/main/allience-frontier-vault",
+  "tags": [
+    "community",
+    "deploy",
+    "live-artifact",
+    "security",
+    "secrets",
+    "1password",
+    "api"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "tune-collab",
+    "mode": "live-artifact",
+    "platform": "desktop",
+    "scenario": "engineering",
+    "useCase": {
+      "query": {
+        "en": "Connect {{artifact}} to {{service}} without exposing the key.",
+        "zh-CN": "把 {{artifact}} 连接到 {{service}}，且不泄露密钥。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./examples/sample/README.md",
+          "title": "AFV Safe Connect sample"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "file-read",
+        "file-write",
+        "live-artifact",
+        "diff-review"
+      ],
+      "assets": [
+        "./references",
+        "./examples"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "inspect",
+          "atoms": [
+            "file-read"
+          ]
+        },
+        {
+          "id": "connect",
+          "atoms": [
+            "file-write",
+            "live-artifact"
+          ]
+        },
+        {
+          "id": "verify",
+          "atoms": [
+            "diff-review"
+          ]
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "artifact",
+        "type": "string",
+        "required": false,
+        "label": "Which prototype?",
+        "default": "the current artifact"
+      },
+      {
+        "name": "service",
+        "type": "string",
+        "required": true,
+        "label": "Which API?",
+        "placeholder": "our orders API"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write",
+      "bash",
+      "network"
+    ]
+  }
+}
