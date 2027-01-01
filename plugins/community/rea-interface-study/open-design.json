@@ -1,0 +1,120 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-rea-interface-study",
+  "title": "REA Interface Study",
+  "version": "0.1.0",
+  "description": "Study how a feature in an app or website behaves, using evidence from REA, then build an original prototype of the pattern.",
+  "description_i18n": {
+    "en": "Study how a feature in an app or website behaves, using evidence from REA, then build an original prototype of the pattern.",
+    "zh-CN": "借助 REA 收集证据，研究应用或网站中某个功能的行为，再构建该交互模式的原创原型。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/morluto/rea",
+  "tags": [
+    "community",
+    "import",
+    "research",
+    "interaction",
+    "prototype",
+    "reverse-engineering",
+    "rea"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "new-generation",
+    "mode": "prototype",
+    "platform": "desktop",
+    "scenario": "research",
+    "useCase": {
+      "query": {
+        "en": "Study how {{feature}} works in {{target}} and build an original prototype of the pattern.",
+        "zh-CN": "研究 {{target}} 中 {{feature}} 的工作方式，并构建该模式的原创原型。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./examples/sample/README.md",
+          "title": "REA Interface Study sample"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "file-read",
+        "file-write",
+        "live-artifact",
+        "critique-theater"
+      ],
+      "assets": [
+        "./references",
+        "./examples"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "evidence",
+          "atoms": [
+            "file-read",
+            "file-write"
+          ]
+        },
+        {
+          "id": "prototype",
+          "atoms": [
+            "file-write",
+            "live-artifact"
+          ]
+        },
+        {
+          "id": "critique",
+          "atoms": [
+            "critique-theater"
+          ],
+          "repeat": true,
+          "until": "critique.score>=4 || iterations>=3"
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "target",
+        "type": "string",
+        "required": true,
+        "label": "App file or website",
+        "placeholder": "https://example.com or /path/to/app.asar"
+      },
+      {
+        "name": "feature",
+        "type": "string",
+        "required": true,
+        "label": "Feature to study",
+        "placeholder": "the command palette"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write",
+      "mcp",
+      "bash",
+      "network"
+    ]
+  }
+}
