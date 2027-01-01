@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library app workshop board</title>
+<style>
+  :root { --note:#fff475; --idea:#f4f9ff; --decision:#002fa7; --ink:#1f1f1f; --wall:#d9dcd6; --soft:#4a4f48; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--wall); color:var(--ink); font:16px/1.45 "Trebuchet MS","Lucida Grande",Verdana,sans-serif; }
+  main { max-width:1280px; margin:0 auto; padding:36px 28px 64px; }
+  h1 { font-size:clamp(28px,3.6vw,42px); line-height:1.12; margin:0 0 10px; letter-spacing:-.01em; }
+  header p { margin:0; color:var(--soft); max-width:64ch; }
+  .key { display:flex; flex-wrap:wrap; gap:20px; margin:20px 0 32px; padding:0; list-style:none; font-size:15px; }
+  .key li::before { content:""; display:inline-block; width:16px; height:16px; margin-right:8px; vertical-align:-3px; background:var(--c); }
+  .board { display:grid; grid-template-columns:repeat(4,1fr); gap:28px; align-items:start; }
+  section { min-height:200px; }
+  section.over { outline:3px solid var(--decision); outline-offset:8px; }
+  h2 { font-size:19px; line-height:1.3; margin:0 0 14px; min-height:3.9em; }
+  .note { background:var(--note); padding:14px; margin-bottom:14px; cursor:grab; box-shadow:0 1px 2px #0003; }
+  .note.idea { background:var(--idea); } .note.decision { background:var(--decision); color:#fff; }
+  .note p { margin:0 0 12px; overflow-wrap:anywhere; }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:14px; }
+  select { font:inherit; color:inherit; background:transparent; border:1px solid currentColor; padding:5px; max-width:120px; min-height:32px; }
+  select option { color:var(--ink); background:#fff; }
+  :focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
+  .conflict { display:block; font-weight:700; font-size:14px; margin-bottom:6px; }
+  @media (max-width:1000px) { .board { grid-template-columns:1fr 1fr; } }
+  @media (max-width:600px) { main { padding:28px 16px; } .board { grid-template-columns:1fr; } h2 { min-height:0; } }
+  @media print { body { background:#fff; } select { display:none; } .note { break-inside:avoid; border:1px solid #777; box-shadow:none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>People want the book, not the app</h1>
+    <p>Notes from a sample library workshop, in the words people used. Drag a note to another group, or use its menu. <span id="count" role="status"></span></p>
+    <ul class="key"><li style="--c:var(--note)">Note</li><li style="--c:var(--idea)">Idea</li><li style="--c:var(--decision)">Decision</li></ul>
+  </header>
+  <div class="board" id="board"></div>
+</main>
+<script>
+  const groups = ['People give up when they cannot tell if a book is in', 'Waiting is fine when you know how long', 'The building and the app tell different stories', 'On its own'];
+  const notes = [
+    [0, 'note', 'says "available" but its never on the shelf'],
+    [0, 'note', 'I call the desk instead. faster'],
+    [0, 'idea', 'show when it was last seen on the shelf'],
+    [0, 'note', 'which branch?? had to open 3 screens'],
+    [1, 'note', 'position 14 in the queue means nothing to me'],
+    [1, 'idea', '"about 3 weeks" instead of a number'],
+    [1, 'note', 'I dont mind waiting, I mind not knowing'],
+    [1, 'note', 'stop sending me reminders', 'Disagrees with 9'],
+    [1, 'note', 'wish it reminded me sooner', 'Disagrees with 8'],
+    [2, 'note', 'signs say Level 2, app says Floor B'],
+    [2, 'note', 'staff use different names for the same room'],
+    [2, 'decision', 'Use the names on the signs'],
+    [3, 'note', 'my daughter just likes the covers'],
+    [3, 'idea', 'lend umbrellas too?']
+  ];
+  const board = document.getElementById('board');
+  const sections = groups.map((g, i) => { const s = document.createElement('section'), h = document.createElement('h2'); h.textContent = g; h.id = 'g' + i; s.setAttribute('aria-labelledby', h.id); s.append(h);
+    s.ondragover = e => { e.preventDefault(); s.classList.add('over'); }; s.ondragleave = () => s.classList.remove('over');
+    s.ondrop = e => { e.preventDefault(); s.classList.remove('over'); move(document.getElementById(e.dataTransfer.getData('text/plain')), i); };
+    board.append(s); return s; });
+  const count = t => document.getElementById('count').textContent = `${document.querySelectorAll('.note').length} of ${notes.length} notes are on the board.${t || ''}`;
+  function move(el, i) { if (!el) return; sections[i].append(el); el.querySelector('select').value = i; count(` Note ${el.id.slice(1)} moved.`); }
+  notes.forEach(([g, kind, text, conflict], n) => {
+    const a = document.createElement('article'); a.className = 'note ' + kind; a.id = 'n' + (n + 1); a.draggable = true;
+    a.ondragstart = e => e.dataTransfer.setData('text/plain', a.id);
+    if (conflict) { const c = document.createElement('span'); c.className = 'conflict'; c.textContent = conflict; a.append(c); }
+    const p = document.createElement('p'); p.textContent = text;
+    const f = document.createElement('div'), label = document.createElement('span'), sel = document.createElement('select');
+    f.className = 'foot'; label.textContent = `${n + 1} ${kind}`; sel.setAttribute('aria-label', `Move note ${n + 1} to`);
+    groups.forEach((x, i) => sel.add(new Option(x, i))); sel.value = g; sel.onchange = () => { move(a, +sel.value); sel.focus(); };
+    f.append(label, sel); a.append(p, f); sections[g].append(a);
+  });
+  count();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "skill_name": "postit-board",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "Sort these 18 workshop notes into a board and a brief.",
+      "expected_output": "Turn a pile of loose notes into a sorted board and a short design brief, with every original note kept word for word.",
+      "assertions": [
+        "The board has the same number of notes as the input",
+        "Wording is unchanged",
+        "Group names are statements, not single topics",
+        "Conflicting notes are kept and marked",
+        "Each statement in the brief lists its notes"
+      ]
+    }
+  ]
+}

@@ -253,6 +253,35 @@
         "verification"
       ],
       "description": "Build a dashboard from the data up: inspect the real file, trace one record to the screen, and show rejected rows instead of hiding them."
+    },
+    {
+      "name": "community/postit-board",
+      "title": "Post-it Board",
+      "version": "0.1.0",
+      "source": "github:nexu-io/open-design@main/plugins/community/postit-board",
+      "publisher": {
+        "id": "veigapunk",
+        "github": "VeigaPunk",
+        "url": "https://github.com/VeigaPunk"
+      },
+      "homepage": "https://github.com/VeigaPunk/omarchy-postits",
+      "license": "MIT",
+      "capabilitiesSummary": [
+        "prompt:inject",
+        "fs:read",
+        "fs:write"
+      ],
+      "tags": [
+        "community",
+        "create",
+        "prototype",
+        "notes",
+        "workshop",
+        "planning",
+        "brief",
+        "affinity-map"
+      ],
+      "description": "Turn a pile of loose notes into a sorted board and a short design brief, with every original note kept word for word."
     }
   ]
 }
