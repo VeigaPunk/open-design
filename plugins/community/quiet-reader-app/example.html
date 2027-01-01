@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiet library search</title>
+<style>
+  :root { --bg:#000; --raised:#161616; --line:#3a3a3a; --text:#f2f2f2; --second:#bdbdbd; --quiet:#949494; --error:#f2a097; }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 "JetBrains Mono","JetBrains Mono NL",ui-monospace,"SF Mono",Menlo,Consolas,monospace; }
+  main { max-width:560px; margin:0 auto; padding:28px 20px 64px; }
+  h1 { font-size:22px; line-height:1.3; margin:0 0 20px; font-weight:600; }
+  button,input { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid #fff; outline-offset:3px; }
+  .switch { display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--line); border-radius:12px; padding:3px; margin-bottom:12px; }
+  .switch button { min-height:48px; border:0; border-radius:9px; background:none; color:var(--second); cursor:pointer; }
+  .switch [aria-pressed=true] { background:#272727; color:#fff; }
+  form { display:flex; border:1px solid var(--line); border-radius:12px; background:var(--raised); overflow:hidden; }
+  form:focus-within { border-color:#fff; }
+  input { flex:1; min-width:0; min-height:52px; padding:0 16px; border:0; background:none; outline:0; }
+  input::placeholder { color:var(--quiet); opacity:1; }
+  form button { min-width:84px; border:0; border-left:1px solid var(--line); background:none; cursor:pointer; }
+  #status { color:var(--second); font-size:14px; margin:20px 0 4px; min-height:1.45em; }
+  #status.error { color:var(--error); }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:grid; grid-template-columns:minmax(0,1fr) 124px; gap:16px; align-items:center; padding:18px 0; border-bottom:1px solid #272727; }
+  .title { overflow-wrap:anywhere; }
+  .meta { color:var(--quiet); font-size:14px; margin-top:4px; }
+  .get { min-height:48px; border-radius:12px; border:1px solid #fff; background:#fff; color:#000; cursor:pointer; font-size:14px; font-variant-numeric:tabular-nums; }
+  .get[data-s=busy] { background:#000; color:#fff; border-color:var(--line); }
+  .get[data-s=open] { background:#000; color:#fff; }
+  footer { margin-top:28px; color:var(--quiet); font-size:14px; }
+  footer button { background:none; border:0; padding:12px 0; margin-right:20px; color:var(--second); text-decoration:underline; text-underline-offset:4px; cursor:pointer; font-size:14px; }
+  @media (max-width:400px) { li { grid-template-columns:1fr; gap:12px; } .get { width:100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Find something to read</h1>
+  <div class="switch" role="group" aria-label="Type">
+    <button type="button" data-kind="book" aria-pressed="true">Books</button>
+    <button type="button" data-kind="paper" aria-pressed="false">Papers</button>
+  </div>
+  <form role="search">
+    <input id="q" type="search" aria-label="Title or author" placeholder="Title or author" autocomplete="off">
+    <button>Search</button>
+  </form>
+  <p id="status" role="status"></p>
+  <ul id="list"></ul>
+  <footer>
+    <p>Sample results. Downloads are simulated.</p>
+    <button type="button" id="none">Show no results</button><button type="button" id="offline">Show no connection</button>
+  </footer>
+</main>
+<script>
+  const items = [
+    ['book','Frankenstein; or, the Modern Prometheus','Mary Shelley','1818'],
+    ['book','Moby-Dick; or, the Whale','Herman Melville','1851'],
+    ['book','Middlemarch','George Eliot','1871'],
+    ['book','The Time Machine','H. G. Wells','1895'],
+    ['book','Dom Casmurro','Machado de Assis','1899'],
+    ['paper','On the Electrodynamics of Moving Bodies','Albert Einstein','1905'],
+    ['paper','Experiments on Plant Hybridization','Gregor Mendel','1866']
+  ];
+  const $ = s => document.querySelector(s), list = $('#list'), status = $('#status'), q = $('#q');
+  let kind = 'book', timer;
+  const say = (t, error) => { status.textContent = t; status.className = error ? 'error' : ''; };
+  function show(found) {
+    list.replaceChildren(...found.map(([, title, author, year]) => {
+      const li = document.createElement('li'), info = document.createElement('div'), b = document.createElement('button');
+      const t = document.createElement('div'), m = document.createElement('div');
+      t.className = 'title'; t.textContent = title; m.className = 'meta'; m.textContent = `${author}, ${year}`; info.append(t, m);
+      b.type = 'button'; b.className = 'get'; b.textContent = 'Download'; b.setAttribute('aria-label', `Download ${title}`);
+      b.onclick = () => {
+        if (b.dataset.s === 'busy') return;
+        if (b.dataset.s === 'open') return say(`${title} would open in your reading app.`);
+        b.dataset.s = 'busy'; let p = 0;
+        const step = setInterval(() => { p += 20; b.textContent = `${p}%`;
+          if (p >= 100) { clearInterval(step); b.dataset.s = 'open'; b.textContent = 'Open'; b.setAttribute('aria-label', `Open ${title}`); say(`${title} is ready to open.`); } }, 220);
+      };
+      li.append(info, b); return li;
+    }));
+  }
+  function search(delay = 350) {
+    clearTimeout(timer); say('Searching'); list.replaceChildren();
+    timer = setTimeout(() => {
+      const term = q.value.trim().toLowerCase();
+      const found = items.filter(i => i[0] === kind && (i[1] + ' ' + i[2]).toLowerCase().includes(term));
+      show(found);
+      const noun = kind === 'book' ? 'books' : 'papers';
+      say(found.length ? `${found.length} ${found.length === 1 ? kind : noun}` : `No ${noun} match "${q.value.trim()}". Check the spelling or try the author.`);
+    }, delay);
+  }
+  $('form').onsubmit = e => { e.preventDefault(); search(); };
+  document.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => {
+    kind = b.dataset.kind; document.querySelectorAll('[data-kind]').forEach(x => x.setAttribute('aria-pressed', x === b)); search();
+  });
+  $('#none').onclick = () => { q.value = 'Frankenstien'; search(); };
+  $('#offline').onclick = () => { clearTimeout(timer); list.replaceChildren(); say('No connection. Your search is still here. Connect, then press Search.', true); };
+  search(0);
+</script>
+</body>
+</html>

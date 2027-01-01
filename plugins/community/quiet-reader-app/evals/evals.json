@@ -1,0 +1,17 @@
+{
+  "skill_name": "quiet-reader-app",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "Design a quiet app for searching a school library.",
+      "expected_output": "Design a calm, text-first mobile app for finding and reading: true black, one typeface, one search bar, and no account or feed.",
+      "assertions": [
+        "The first screen is ready to type in, with no onboarding",
+        "Only one typeface is used",
+        "The button moves through Download, progress, and Open",
+        "No results and no connection states are included",
+        "Sources are public-domain, open-access, or licensed"
+      ]
+    }
+  ]
+}

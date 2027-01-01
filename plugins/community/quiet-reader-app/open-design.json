@@ -1,0 +1,123 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-quiet-reader-app",
+  "title": "Minerva Quiet Reader",
+  "version": "0.1.0",
+  "description": "Design a calm, text-first mobile app for finding and reading: true black, one typeface, one search bar, and no account or feed.",
+  "description_i18n": {
+    "en": "Design a calm, text-first mobile app for finding and reading: true black, one typeface, one search bar, and no account or feed.",
+    "zh-CN": "设计安静、以文字为主的移动阅读应用：纯黑背景、单一字体、一个搜索框，无需账号，也没有信息流。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/VeigaPunk/minerva-app",
+  "tags": [
+    "community",
+    "create",
+    "prototype",
+    "mobile",
+    "reading",
+    "library",
+    "dark",
+    "minimal"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "new-generation",
+    "mode": "prototype",
+    "platform": "mobile",
+    "scenario": "mobile",
+    "preview": {
+      "type": "html",
+      "entry": "./example.html",
+      "motion": "scroll"
+    },
+    "useCase": {
+      "query": {
+        "en": "Design a quiet mobile app for finding {{content}}. Main source: {{source}}.",
+        "zh-CN": "设计一个安静的移动应用，用来查找{{content}}。主要来源：{{source}}。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./example.html",
+          "title": "Quiet library search screen"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "todo-write",
+        "file-write",
+        "live-artifact",
+        "critique-theater"
+      ],
+      "assets": [
+        "./references",
+        "./example.html"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "plan",
+          "atoms": [
+            "todo-write"
+          ]
+        },
+        {
+          "id": "generate",
+          "atoms": [
+            "file-write",
+            "live-artifact"
+          ]
+        },
+        {
+          "id": "critique",
+          "atoms": [
+            "critique-theater"
+          ],
+          "repeat": true,
+          "until": "critique.score>=4 || iterations>=3"
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "content",
+        "type": "string",
+        "required": false,
+        "label": "What do people look for?",
+        "default": "books and papers"
+      },
+      {
+        "name": "source",
+        "type": "string",
+        "required": false,
+        "label": "Where does it come from?",
+        "placeholder": "a public-domain catalog, a school library",
+        "default": "a public-domain catalog"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write"
+    ]
+  }
+}

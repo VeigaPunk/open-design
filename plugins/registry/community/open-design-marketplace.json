@@ -167,6 +167,35 @@
         "godspeed"
       ],
       "description": "Improve an existing design by trying small variants side by side and keeping only the changes that help at least one quality axis and harm none."
+    },
+    {
+      "name": "community/quiet-reader-app",
+      "title": "Minerva Quiet Reader",
+      "version": "0.1.0",
+      "source": "github:nexu-io/open-design@main/plugins/community/quiet-reader-app",
+      "publisher": {
+        "id": "veigapunk",
+        "github": "VeigaPunk",
+        "url": "https://github.com/VeigaPunk"
+      },
+      "homepage": "https://github.com/VeigaPunk/minerva-app",
+      "license": "MIT",
+      "capabilitiesSummary": [
+        "prompt:inject",
+        "fs:read",
+        "fs:write"
+      ],
+      "tags": [
+        "community",
+        "create",
+        "prototype",
+        "mobile",
+        "reading",
+        "library",
+        "dark",
+        "minimal"
+      ],
+      "description": "Design a calm, text-first mobile app for finding and reading: true black, one typeface, one search bar, and no account or feed."
     }
   ]
 }
