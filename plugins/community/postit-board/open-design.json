@@ -1,0 +1,123 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-postit-board",
+  "title": "Post-it Board",
+  "version": "0.1.0",
+  "description": "Turn a pile of loose notes into a sorted board and a short design brief, with every original note kept word for word.",
+  "description_i18n": {
+    "en": "Turn a pile of loose notes into a sorted board and a short design brief, with every original note kept word for word.",
+    "zh-CN": "把零散的便签整理成分类看板和简短的设计说明，并逐字保留每条原始便签。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/VeigaPunk/omarchy-postits",
+  "tags": [
+    "community",
+    "create",
+    "prototype",
+    "notes",
+    "workshop",
+    "planning",
+    "brief",
+    "affinity-map"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "new-generation",
+    "mode": "prototype",
+    "platform": "desktop",
+    "scenario": "planning",
+    "preview": {
+      "type": "html",
+      "entry": "./example.html",
+      "motion": "scroll"
+    },
+    "useCase": {
+      "query": {
+        "en": "Sort these notes into a board and a short brief: {{notes}}. Goal: {{goal}}.",
+        "zh-CN": "把这些便签整理成看板和简短说明：{{notes}}。目标：{{goal}}。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./example.html",
+          "title": "Workshop notes sorted into themes"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "file-read",
+        "file-write",
+        "live-artifact",
+        "critique-theater"
+      ],
+      "assets": [
+        "./references",
+        "./example.html"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "read",
+          "atoms": [
+            "file-read"
+          ]
+        },
+        {
+          "id": "generate",
+          "atoms": [
+            "file-write",
+            "live-artifact"
+          ]
+        },
+        {
+          "id": "critique",
+          "atoms": [
+            "critique-theater"
+          ],
+          "repeat": true,
+          "until": "critique.score>=4 || iterations>=3"
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "notes",
+        "type": "string",
+        "required": true,
+        "label": "Notes or file",
+        "placeholder": "paste notes, or notes.json"
+      },
+      {
+        "name": "goal",
+        "type": "string",
+        "required": false,
+        "label": "What will you decide?",
+        "placeholder": "what to build first",
+        "default": "what to do next"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write"
+    ]
+  }
+}
