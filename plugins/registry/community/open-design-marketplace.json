@@ -199,6 +199,34 @@
         "linux"
       ],
       "description": "Turn a recording into a checked transcript, a caption file, and styled on-screen captions. Uses the AFT virtual microphone on Linux when a speech tool only accepts a mic."
+    },
+    {
+      "name": "community/voiceover-script",
+      "title": "Voiceover Script",
+      "version": "0.1.0",
+      "source": "github:nexu-io/open-design@main/plugins/community/voiceover-script",
+      "publisher": {
+        "id": "veigapunk",
+        "github": "VeigaPunk",
+        "url": "https://github.com/VeigaPunk"
+      },
+      "homepage": "https://github.com/VeigaPunk/allience-frontier-free-tts",
+      "license": "MIT",
+      "capabilitiesSummary": [
+        "prompt:inject",
+        "fs:read",
+        "fs:write"
+      ],
+      "tags": [
+        "community",
+        "create",
+        "audio",
+        "voiceover",
+        "narration",
+        "script",
+        "tts"
+      ],
+      "description": "Write or adapt text to be spoken, with pacing, tone, pauses, and pronunciation notes, split into short parts ready to record or generate."
     }
   ]
 }
