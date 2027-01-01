@@ -1,0 +1,117 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-tower-screen-set",
+  "title": "Tower Screen Set",
+  "version": "0.1.0",
+  "description": "Design several connected screens at once: one shared contract, one owner per screen, and a final pass that checks they work as one product.",
+  "description_i18n": {
+    "en": "Design several connected screens at once: one shared contract, one owner per screen, and a final pass that checks they work as one product.",
+    "zh-CN": "同时设计多个相互关联的界面：一份共享约定，每个界面一位负责人，最后检查它们是否像同一个产品。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/VeigaPunk/tower-mode",
+  "tags": [
+    "community",
+    "create",
+    "prototype",
+    "multi-screen",
+    "user-flow",
+    "parallel",
+    "consistency"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "new-generation",
+    "mode": "prototype",
+    "platform": "desktop",
+    "scenario": "product",
+    "useCase": {
+      "query": {
+        "en": "Design these screens as one product: {{screens}}. Product: {{product}}.",
+        "zh-CN": "把这些界面设计成同一个产品：{{screens}}。产品：{{product}}。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./examples/sample/README.md",
+          "title": "Tower Screen Set sample"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "todo-write",
+        "file-write",
+        "live-artifact",
+        "critique-theater"
+      ],
+      "assets": [
+        "./references",
+        "./examples"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "contract",
+          "atoms": [
+            "todo-write",
+            "file-write"
+          ]
+        },
+        {
+          "id": "screens",
+          "atoms": [
+            "file-write",
+            "live-artifact"
+          ]
+        },
+        {
+          "id": "integrate",
+          "atoms": [
+            "critique-theater"
+          ],
+          "repeat": true,
+          "until": "critique.score>=4 || iterations>=3"
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "product",
+        "type": "string",
+        "required": true,
+        "label": "Product",
+        "placeholder": "a clinic booking app"
+      },
+      {
+        "name": "screens",
+        "type": "string",
+        "required": true,
+        "label": "Screens",
+        "placeholder": "search, doctor profile, booking, confirmation"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write"
+    ]
+  }
+}
