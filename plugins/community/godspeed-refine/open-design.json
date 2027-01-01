@@ -1,0 +1,83 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-godspeed-refine",
+  "title": "Godspeed Refine",
+  "title_i18n": {
+    "en": "Godspeed Refine",
+    "zh-CN": "Godspeed 设计精修",
+    "pt-BR": "Godspeed Refine"
+  },
+  "version": "0.1.0",
+  "description": "Improve an existing design by trying small variants side by side and keeping only the changes that help at least one quality axis and harm none.",
+  "description_i18n": {
+    "en": "Improve an existing design by trying small variants side by side and keeping only the changes that help at least one quality axis and harm none.",
+    "zh-CN": "并排尝试多个小改动来改进现有设计，只保留至少改善一个质量维度且不损害其他维度的改动。",
+    "pt-BR": "Melhore um design existente testando pequenas variações lado a lado e mantendo só as mudanças que ajudam em algum eixo de qualidade sem prejudicar nenhum."
+  },
+  "license": "MIT",
+  "author": { "name": "VeigaPunk", "url": "https://github.com/VeigaPunk" },
+  "homepage": "https://github.com/VeigaPunk/godspeed-directive",
+  "tags": ["community", "refine", "critique", "variants", "design-review", "tune-collab", "godspeed"],
+  "compat": { "agentSkills": [{ "path": "./SKILL.md" }] },
+  "od": {
+    "kind": "skill",
+    "taskKind": "tune-collab",
+    "mode": "refine",
+    "platform": "desktop",
+    "scenario": "design-refine",
+    "preview": { "type": "html", "entry": "./example.html", "motion": "scroll" },
+    "useCase": {
+      "query": {
+        "en": "Godspeed this design: {{goal}}. Try {{variants}} small variants side by side, keep only what improves something and harms nothing, and show me the board. Do not change: {{locked}}.",
+        "zh-CN": "用 Godspeed 优化这个设计：{{goal}}。并排尝试 {{variants}} 个小改动，只保留有改善且无损害的部分，并展示对比板。不要改动：{{locked}}。",
+        "pt-BR": "Aplique o Godspeed neste design: {{goal}}. Teste {{variants}} pequenas variações lado a lado, mantenha só o que melhora algo sem prejudicar nada e mostre o quadro. Não altere: {{locked}}."
+      },
+      "exampleOutputs": [{ "path": "./example.html", "title": "Round board: class booking card" }]
+    },
+    "context": {
+      "skills": [{ "path": "./SKILL.md" }],
+      "atoms": ["file-read", "file-write", "critique-theater", "patch-edit", "diff-review"],
+      "assets": ["./references", "./example.html"]
+    },
+    "pipeline": {
+      "stages": [
+        { "id": "baseline", "atoms": ["file-read"] },
+        {
+          "id": "rounds",
+          "atoms": ["file-write", "critique-theater", "patch-edit"],
+          "repeat": true,
+          "until": "critique.score>=4 || iterations>=3"
+        },
+        { "id": "review", "atoms": ["diff-review"] }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "goal",
+        "type": "string",
+        "required": false,
+        "label": "What should get better?",
+        "placeholder": "easier to scan and book on a phone",
+        "default": "clearer, more readable, and more polished"
+      },
+      {
+        "name": "variants",
+        "type": "select",
+        "required": false,
+        "label": "Variants per round",
+        "options": ["3", "4", "5"],
+        "default": "4"
+      },
+      {
+        "name": "locked",
+        "type": "string",
+        "required": false,
+        "label": "What must not change?",
+        "placeholder": "logo, prices, legal text",
+        "default": "facts, links, and brand tokens"
+      }
+    ],
+    "capabilities": ["prompt:inject", "fs:read", "fs:write"]
+  }
+}

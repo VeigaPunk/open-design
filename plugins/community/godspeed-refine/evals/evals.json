@@ -1,0 +1,36 @@
+{
+  "skill_name": "godspeed-refine",
+  "evals": [
+    {
+      "id": "keeps-only-harmless-gains",
+      "prompt": "Godspeed this booking card: easier to scan and book on a phone.",
+      "expected_output": "A patched card, an untouched copy of the original, a board with the variants, and a round log.",
+      "assertions": [
+        "Axes are named before any edit and include completeness and brand fit",
+        "At least three variants start from the same baseline and each makes one move",
+        "Every variant has a verdict of improved, harmed, or unchanged on every axis",
+        "No variant with a harmed axis is present in the final artifact",
+        "The combined result is checked again on every axis",
+        "No numeric quality score or total appears"
+      ]
+    },
+    {
+      "id": "reports-a-trade",
+      "prompt": "Make this pricing card cleaner. Removing the refund terms is an option.",
+      "expected_output": "The shorter variant is reported as a trade and left for the user to decide.",
+      "assertions": [
+        "The refund terms remain in the patched artifact",
+        "The final message names the trade and both verdicts"
+      ]
+    },
+    {
+      "id": "honest-stop",
+      "prompt": "Godspeed this page again. The last round kept nothing.",
+      "expected_output": "The run stops when a round finds no harmless improvement.",
+      "assertions": [
+        "The artifact is unchanged if no variant qualifies",
+        "The log explains why the round stopped"
+      ]
+    }
+  ]
+}
