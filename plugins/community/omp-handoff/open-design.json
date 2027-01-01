@@ -1,0 +1,112 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-omp-handoff",
+  "title": "Handoff to OMP",
+  "version": "0.1.0",
+  "description": "Package a finished design as a build brief with files, tokens, states, and acceptance checks, ready to open in the OMP coding agent.",
+  "description_i18n": {
+    "en": "Package a finished design as a build brief with files, tokens, states, and acceptance checks, ready to open in the OMP coding agent.",
+    "zh-CN": "把完成的设计整理成一份构建说明，包含文件、设计令牌、状态和验收检查，可直接在 OMP 编码代理中打开。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/can1357/oh-my-pi",
+  "tags": [
+    "community",
+    "export",
+    "handoff",
+    "omp",
+    "code-agent",
+    "design-to-code"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "tune-collab",
+    "mode": "export",
+    "platform": "desktop",
+    "scenario": "handoff",
+    "useCase": {
+      "query": {
+        "en": "Prepare {{artifact}} for a build in OMP. Target stack: {{stack}}.",
+        "zh-CN": "把 {{artifact}} 整理成可在 OMP 中构建的交接包。目标技术栈：{{stack}}。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./examples/sample/README.md",
+          "title": "Handoff to OMP sample"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "file-read",
+        "file-write",
+        "handoff"
+      ],
+      "assets": [
+        "./references",
+        "./examples"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "read",
+          "atoms": [
+            "file-read"
+          ]
+        },
+        {
+          "id": "package",
+          "atoms": [
+            "file-write"
+          ]
+        },
+        {
+          "id": "handoff",
+          "atoms": [
+            "handoff"
+          ]
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "artifact",
+        "type": "string",
+        "required": false,
+        "label": "Which design?",
+        "default": "the current artifact"
+      },
+      {
+        "name": "stack",
+        "type": "string",
+        "required": false,
+        "label": "Target stack",
+        "placeholder": "Next.js and Tailwind",
+        "default": "the project's existing stack"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write"
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "skill_name": "omp-handoff",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "Hand this pricing page to OMP. We use Next.js and Tailwind.",
+      "expected_output": "Package a finished design as a build brief with files, tokens, states, and acceptance checks, ready to open in the OMP coding agent.",
+      "assertions": [
+        "The folder contains BRIEF.md, tokens.json, and design/",
+        "States missing from the design are listed as open questions",
+        "No secrets or .env files are copied",
+        "The OMP command is given to the user and not run"
+      ]
+    }
+  ]
+}
