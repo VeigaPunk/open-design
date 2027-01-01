@@ -1,0 +1,118 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-afd-cue-sheet",
+  "title": "AFD Cue Sheet",
+  "version": "0.1.0",
+  "description": "Analyze a soundtrack and turn it into a timed cue sheet for motion design, so cuts and movement land on real moments in the audio.",
+  "description_i18n": {
+    "en": "Analyze a soundtrack and turn it into a timed cue sheet for motion design, so cuts and movement land on real moments in the audio.",
+    "zh-CN": "分析音轨并生成带时间的提示表，让动效的剪辑和运动落在音频中的真实时刻。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/VeigaPunk/allience-frontier-dlp",
+  "tags": [
+    "community",
+    "import",
+    "audio",
+    "motion",
+    "hyperframes",
+    "timing",
+    "video",
+    "linux"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "tune-collab",
+    "mode": "hyperframes",
+    "platform": "desktop",
+    "scenario": "motion",
+    "useCase": {
+      "query": {
+        "en": "Make a cue sheet from {{audio}} for {{piece}}.",
+        "zh-CN": "根据 {{audio}} 为 {{piece}} 制作提示表。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./examples/sample/README.md",
+          "title": "AFD Cue Sheet sample"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "file-read",
+        "file-write",
+        "critique-theater"
+      ],
+      "assets": [
+        "./references",
+        "./examples"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "analyze",
+          "atoms": [
+            "file-read",
+            "file-write"
+          ]
+        },
+        {
+          "id": "cues",
+          "atoms": [
+            "file-write"
+          ]
+        },
+        {
+          "id": "review",
+          "atoms": [
+            "critique-theater"
+          ],
+          "repeat": true,
+          "until": "critique.score>=4 || iterations>=3"
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "audio",
+        "type": "string",
+        "required": true,
+        "label": "Audio file",
+        "placeholder": "soundtrack.flac"
+      },
+      {
+        "name": "piece",
+        "type": "string",
+        "required": false,
+        "label": "What is it for?",
+        "placeholder": "a 20-second launch video",
+        "default": "a motion piece"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write",
+      "bash"
+    ]
+  }
+}
