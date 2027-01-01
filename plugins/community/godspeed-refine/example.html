@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Round 1 board: class booking card</title>
+<style>
+  :root {
+    --cobalt: #1c49c2; --ink: #14213a; --slate: #4a5870; --mist: #98a3b5;
+    --celadon: #d3e5dc; --white: #ffffff;
+    --bench: #e9eef0; --rule: #c3cdd3; --good: #0d6444; --bad: #a32b1e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bench); color: var(--ink);
+    font: 16px/1.5 "Avenir Next", Avenir, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 48px 32px 72px; }
+  h1 { font-size: clamp(30px, 4vw, 46px); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 12px; max-width: 20ch; text-wrap: balance; }
+  h2 { font-size: 22px; line-height: 1.25; margin: 0 0 4px; }
+  p { margin: 0; }
+  .lede { max-width: 62ch; color: var(--slate); }
+  .compare { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 32px; margin: 40px 0 64px; align-items: start; }
+  .note { color: var(--slate); font-size: 15px; margin-bottom: 16px; }
+
+  /* Sample artifact: the baseline card, then one class per move */
+  .card { background: var(--white); border-radius: 14px; overflow: hidden; font-size: 14px; }
+  .glaze { display: block; width: 100%; height: 112px; background: var(--celadon); }
+  .body { padding: 20px; }
+  .name { font-size: 16px; font-weight: 600; margin-bottom: 10px; }
+  .facts { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; color: var(--mist); }
+  .facts .wide { grid-column: 1 / -1; }
+  .terms { color: var(--mist); margin: 10px 0 14px; }
+  .book { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 14px;
+    border: 0; border-radius: 8px; background: var(--cobalt); color: var(--white); font: 600 14px/1 inherit; font-family: inherit; cursor: pointer; }
+  .book:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .scale .day, .scale .price { font-size: 26px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; color: var(--ink); }
+  .scale .facts { row-gap: 4px; }
+  .dark .facts, .dark .terms { color: var(--slate); }
+  .scale.dark .day, .scale.dark .price { color: var(--ink); }
+  .tall .book { height: 48px; width: 100%; font-size: 16px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 8px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; }
+  td small { display: block; color: var(--slate); font-size: 13px; }
+  .improved { color: var(--good); font-weight: 650; }
+  .harmed { color: var(--bad); font-weight: 650; }
+  .variants { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: 24px; align-items: start; }
+  .variants h3 { font-size: 17px; line-height: 1.3; margin: 0 0 12px; min-height: 2.6em; }
+  .verdicts { list-style: none; padding: 0; margin: 14px 0 0; font-size: 14px; }
+  .verdicts li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--rule); }
+  .decision { margin-top: 12px; font-size: 14px; }
+  @media (max-width: 1020px) { .compare { grid-template-columns: 1fr 1fr; } .result { grid-column: 1 / -1; } .variants { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 620px) { main { padding: 32px 16px 48px; } .compare, .variants { grid-template-columns: 1fr; } .variants h3 { min-height: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Three changes kept, one left for you</h1>
+  <p class="lede">Goal: make the class booking card easier to scan and book on a phone. Four variants started from the same original. The studio and its details are sample content.</p>
+
+  <section class="compare" aria-label="Original and result">
+    <div>
+      <h2>Original</h2>
+      <p class="note">Everything has the same weight.</p>
+      <div class="card" data-card="before">
+        <svg class="glaze" viewBox="0 0 320 112" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M96 112c-22-20-30-46-16-70h160c14 24 6 50-16 70z" fill="#1c49c2"/><path d="M80 42h160c3 6 5 12 5 18-26 12-40-6-62 2s-34 10-54 1-34 6-54-3c0-6 2-12 5-18z" fill="#ffffff"/><ellipse cx="160" cy="42" rx="80" ry="9" fill="#14213a"/></svg>
+        <div class="body">
+          <p class="name" data-fact>Wheel throwing for beginners</p>
+          <div class="facts">
+            <span class="day" data-fact>Sat 14 March</span><span class="price" data-fact>€65</span>
+            <span data-fact>10:00 to 13:00</span><span data-fact>4 places left</span>
+            <span class="wide" data-fact>12 Kiln Lane, back courtyard</span>
+          </div>
+          <p class="terms" data-fact>Free cancellation until 48 hours before.</p>
+          <button class="book" type="button">Book a place</button>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h2>Result</h2>
+      <p class="note">A, B, and C combined, then checked again.</p>
+      <div class="card scale dark tall" data-card="kept">
+        <svg class="glaze" viewBox="0 0 320 112" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M96 112c-22-20-30-46-16-70h160c14 24 6 50-16 70z" fill="#1c49c2"/><path d="M80 42h160c3 6 5 12 5 18-26 12-40-6-62 2s-34 10-54 1-34 6-54-3c0-6 2-12 5-18z" fill="#ffffff"/><ellipse cx="160" cy="42" rx="80" ry="9" fill="#14213a"/></svg>
+        <div class="body">
+          <p class="name" data-fact>Wheel throwing for beginners</p>
+          <div class="facts">
+            <span class="day" data-fact>Sat 14 March</span><span class="price" data-fact>€65</span>
+            <span data-fact>10:00 to 13:00</span><span data-fact>4 places left</span>
+            <span class="wide" data-fact>12 Kiln Lane, back courtyard</span>
+          </div>
+          <p class="terms" data-fact>Free cancellation until 48 hours before.</p>
+          <button class="book" type="button">Book a place</button>
+        </div>
+      </div>
+    </div>
+    <div class="result">
+      <h2>What changed</h2>
+      <p class="note">Result compared with the original.</p>
+      <table>
+        <thead><tr><th scope="col">Axis</th><th scope="col">Evidence</th><th scope="col">Verdict</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Hierarchy</th><td>Date and price are read first<small>Judged</small></td><td class="improved">improved</td></tr>
+          <tr><th scope="row">Contrast</th><td>2.5:1 to 7.1:1<small>Measured, weakest text</small></td><td class="improved">improved</td></tr>
+          <tr><th scope="row">Target size</th><td>28 px to 48 px<small>Measured, button height</small></td><td class="improved">improved</td></tr>
+          <tr><th scope="row">Brand fit</th><td>No colors outside the palette<small>Measured</small></td><td>unchanged</td></tr>
+          <tr><th scope="row">Completeness</th><td>7 of 7 facts<small>Measured</small></td><td>unchanged</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="v">
+    <h2 id="v">The four variants</h2>
+    <p class="lede">Each one makes a single move. A variant is kept only if it improves something and harms nothing.</p>
+    <div class="variants">
+      <article><h3>A. Enlarge the date and price</h3><div class="card scale" data-card="a">
+        <svg class="glaze" viewBox="0 0 320 112" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M96 112c-22-20-30-46-16-70h160c14 24 6 50-16 70z" fill="#1c49c2"/><path d="M80 42h160c3 6 5 12 5 18-26 12-40-6-62 2s-34 10-54 1-34 6-54-3c0-6 2-12 5-18z" fill="#ffffff"/><ellipse cx="160" cy="42" rx="80" ry="9" fill="#14213a"/></svg>
+        <div class="body">
+          <p class="name" data-fact>Wheel throwing for beginners</p>
+          <div class="facts">
+            <span class="day" data-fact>Sat 14 March</span><span class="price" data-fact>€65</span>
+            <span data-fact>10:00 to 13:00</span><span data-fact>4 places left</span>
+            <span class="wide" data-fact>12 Kiln Lane, back courtyard</span>
+          </div>
+          <p class="terms" data-fact>Free cancellation until 48 hours before.</p>
+          <button class="book" type="button">Book a place</button>
+        </div>
+      </div>
+        <ul class="verdicts"><li>Hierarchy <span class="improved">improved</span></li><li>Contrast <span>unchanged</span></li><li>Target size <span>unchanged</span></li><li>Brand fit <span>unchanged</span></li><li>Completeness <span>unchanged</span></li></ul>
+        <p class="decision"><strong>Kept.</strong></p></article>
+      <article><h3>B. Darken the secondary text</h3><div class="card dark" data-card="b">
+        <svg class="glaze" viewBox="0 0 320 112" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M96 112c-22-20-30-46-16-70h160c14 24 6 50-16 70z" fill="#1c49c2"/><path d="M80 42h160c3 6 5 12 5 18-26 12-40-6-62 2s-34 10-54 1-34 6-54-3c0-6 2-12 5-18z" fill="#ffffff"/><ellipse cx="160" cy="42" rx="80" ry="9" fill="#14213a"/></svg>
+        <div class="body">
+          <p class="name" data-fact>Wheel throwing for beginners</p>
+          <div class="facts">
+            <span class="day" data-fact>Sat 14 March</span><span class="price" data-fact>€65</span>
+            <span data-fact>10:00 to 13:00</span><span data-fact>4 places left</span>
+            <span class="wide" data-fact>12 Kiln Lane, back courtyard</span>
+          </div>
+          <p class="terms" data-fact>Free cancellation until 48 hours before.</p>
+          <button class="book" type="button">Book a place</button>
+        </div>
+      </div>
+        <ul class="verdicts"><li>Hierarchy <span>unchanged</span></li><li>Contrast <span class="improved">improved</span></li><li>Target size <span>unchanged</span></li><li>Brand fit <span>unchanged</span></li><li>Completeness <span>unchanged</span></li></ul>
+        <p class="decision"><strong>Kept.</strong></p></article>
+      <article><h3>C. Make the button full width and 48 px tall</h3><div class="card tall" data-card="c">
+        <svg class="glaze" viewBox="0 0 320 112" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M96 112c-22-20-30-46-16-70h160c14 24 6 50-16 70z" fill="#1c49c2"/><path d="M80 42h160c3 6 5 12 5 18-26 12-40-6-62 2s-34 10-54 1-34 6-54-3c0-6 2-12 5-18z" fill="#ffffff"/><ellipse cx="160" cy="42" rx="80" ry="9" fill="#14213a"/></svg>
+        <div class="body">
+          <p class="name" data-fact>Wheel throwing for beginners</p>
+          <div class="facts">
+            <span class="day" data-fact>Sat 14 March</span><span class="price" data-fact>€65</span>
+            <span data-fact>10:00 to 13:00</span><span data-fact>4 places left</span>
+            <span class="wide" data-fact>12 Kiln Lane, back courtyard</span>
+          </div>
+          <p class="terms" data-fact>Free cancellation until 48 hours before.</p>
+          <button class="book" type="button">Book a place</button>
+        </div>
+      </div>
+        <ul class="verdicts"><li>Hierarchy <span>unchanged</span></li><li>Contrast <span>unchanged</span></li><li>Target size <span class="improved">improved</span></li><li>Brand fit <span>unchanged</span></li><li>Completeness <span>unchanged</span></li></ul>
+        <p class="decision"><strong>Kept.</strong></p></article>
+      <article><h3>D. Remove the address and refund terms</h3><div class="card" data-card="d">
+        <svg class="glaze" viewBox="0 0 320 112" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M96 112c-22-20-30-46-16-70h160c14 24 6 50-16 70z" fill="#1c49c2"/><path d="M80 42h160c3 6 5 12 5 18-26 12-40-6-62 2s-34 10-54 1-34 6-54-3c0-6 2-12 5-18z" fill="#ffffff"/><ellipse cx="160" cy="42" rx="80" ry="9" fill="#14213a"/></svg>
+        <div class="body">
+          <p class="name" data-fact>Wheel throwing for beginners</p>
+          <div class="facts">
+            <span class="day" data-fact>Sat 14 March</span><span class="price" data-fact>€65</span>
+            <span data-fact>10:00 to 13:00</span><span data-fact>4 places left</span>
+          </div>
+          <button class="book" type="button" style="margin-top:14px">Book a place</button>
+        </div>
+      </div>
+        <ul class="verdicts"><li>Hierarchy <span class="improved">improved</span></li><li>Contrast <span>unchanged</span></li><li>Target size <span>unchanged</span></li><li>Brand fit <span>unchanged</span></li><li>Completeness <span class="harmed">harmed</span></li></ul>
+        <p class="decision"><strong>Not applied.</strong> It reads faster but drops to 5 of 7 facts. Your call.</p></article>
+    </div>
+  </section>
+</main>
+</body>
+</html>
