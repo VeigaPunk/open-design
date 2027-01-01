@@ -1,0 +1,116 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-netsshark-preview-check",
+  "title": "Netsshark Preview Check",
+  "version": "0.1.0",
+  "description": "Find out why a published design or preview link does not load, by testing each step from name lookup to page content, without changing anything.",
+  "description_i18n": {
+    "en": "Find out why a published design or preview link does not load, by testing each step from name lookup to page content, without changing anything.",
+    "zh-CN": "逐步检测从域名解析到页面内容的每个环节，找出已发布设计或预览链接无法打开的原因，且不做任何更改。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/VeigaPunk/netsshark",
+  "tags": [
+    "community",
+    "deploy",
+    "diagnostics",
+    "network",
+    "preview",
+    "dns",
+    "tls"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "tune-collab",
+    "mode": "live-artifact",
+    "platform": "desktop",
+    "scenario": "engineering",
+    "useCase": {
+      "query": {
+        "en": "Find out why {{url}} does not load correctly. What I see: {{symptom}}.",
+        "zh-CN": "找出 {{url}} 无法正常加载的原因。我看到的现象：{{symptom}}。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./examples/sample/README.md",
+          "title": "Netsshark Preview Check sample"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "file-read",
+        "file-write",
+        "handoff"
+      ],
+      "assets": [
+        "./references",
+        "./examples"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "probe",
+          "atoms": [
+            "file-read",
+            "file-write"
+          ]
+        },
+        {
+          "id": "report",
+          "atoms": [
+            "file-write"
+          ]
+        },
+        {
+          "id": "handoff",
+          "atoms": [
+            "handoff"
+          ]
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "url",
+        "type": "string",
+        "required": true,
+        "label": "Link",
+        "placeholder": "https://preview.example.com"
+      },
+      {
+        "name": "symptom",
+        "type": "string",
+        "required": false,
+        "label": "What do you see?",
+        "placeholder": "certificate warning",
+        "default": "it does not load"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write",
+      "bash",
+      "network"
+    ]
+  }
+}

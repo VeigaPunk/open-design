@@ -1,0 +1,17 @@
+{
+  "skill_name": "netsshark-preview-check",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "My preview link shows a certificate warning.",
+      "expected_output": "Find out why a published design or preview link does not load, by testing each step from name lookup to page content, without changing anything.",
+      "assertions": [
+        "Each step is tested and reported separately",
+        "Nothing is changed",
+        "The fix includes how to undo it",
+        "Tokens and personal IP addresses are left out",
+        "Unclear evidence is reported as could not determine"
+      ]
+    }
+  ]
+}
