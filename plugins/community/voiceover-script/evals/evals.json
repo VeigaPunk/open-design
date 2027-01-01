@@ -1,0 +1,16 @@
+{
+  "skill_name": "voiceover-script",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "Write a 60-second voiceover for our product demo.",
+      "expected_output": "Write or adapt text to be spoken, with pacing, tone, pauses, and pronunciation notes, split into short parts ready to record or generate.",
+      "assertions": [
+        "Word count suits the requested length",
+        "Plain text parts contain no direction marks",
+        "Names and terms have pronunciation notes",
+        "No claim appears that the source does not support"
+      ]
+    }
+  ]
+}

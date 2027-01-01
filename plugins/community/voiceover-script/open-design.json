@@ -1,0 +1,134 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-voiceover-script",
+  "title": "Voiceover Script",
+  "version": "0.1.0",
+  "description": "Write or adapt text to be spoken, with pacing, tone, pauses, and pronunciation notes, split into short parts ready to record or generate.",
+  "description_i18n": {
+    "en": "Write or adapt text to be spoken, with pacing, tone, pauses, and pronunciation notes, split into short parts ready to record or generate.",
+    "zh-CN": "撰写或改编适合朗读的文本，附带语速、语气、停顿和发音说明，并拆分成便于录制或生成的短段。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/VeigaPunk/allience-frontier-free-tts",
+  "tags": [
+    "community",
+    "create",
+    "audio",
+    "voiceover",
+    "narration",
+    "script",
+    "tts"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "new-generation",
+    "mode": "audio",
+    "platform": "desktop",
+    "scenario": "media",
+    "useCase": {
+      "query": {
+        "en": "Write a {{length}} voiceover for {{topic}}. Tone: {{tone}}.",
+        "zh-CN": "为 {{topic}} 撰写 {{length}} 的旁白。语气：{{tone}}。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./examples/sample/README.md",
+          "title": "Voiceover Script sample"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "todo-write",
+        "file-write",
+        "critique-theater"
+      ],
+      "assets": [
+        "./references",
+        "./examples"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "plan",
+          "atoms": [
+            "todo-write"
+          ]
+        },
+        {
+          "id": "write",
+          "atoms": [
+            "file-write"
+          ]
+        },
+        {
+          "id": "critique",
+          "atoms": [
+            "critique-theater"
+          ],
+          "repeat": true,
+          "until": "critique.score>=4 || iterations>=3"
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "topic",
+        "type": "string",
+        "required": true,
+        "label": "Topic, page, or text",
+        "placeholder": "our product demo"
+      },
+      {
+        "name": "length",
+        "type": "select",
+        "required": false,
+        "label": "Length",
+        "options": [
+          "30-second",
+          "60-second",
+          "2-minute",
+          "full text"
+        ],
+        "default": "60-second"
+      },
+      {
+        "name": "tone",
+        "type": "select",
+        "required": false,
+        "label": "Tone",
+        "options": [
+          "warm",
+          "calm",
+          "documentary",
+          "lively",
+          "solemn"
+        ],
+        "default": "warm"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write"
+    ]
+  }
+}
