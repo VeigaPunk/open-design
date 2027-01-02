@@ -1,0 +1,118 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-afg-post",
+  "title": "AFG Post",
+  "version": "0.1.0",
+  "description": "Post what you made in Open Design to X, Instagram, TikTok, and YouTube, now or at a set time, through your own gateway. You approve every post.",
+  "description_i18n": {
+    "en": "Post what you made in Open Design to X, Instagram, TikTok, and YouTube, now or at a set time, through your own gateway. You approve every post.",
+    "zh-CN": "把你在 Open Design 中完成的作品通过你自己的网关发布到 X、Instagram、TikTok 和 YouTube，可立即发布或定时发布。每条内容都需要你确认。"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VeigaPunk",
+    "url": "https://github.com/VeigaPunk"
+  },
+  "homepage": "https://github.com/VeigaPunk/ds4cc-marketplace/tree/main/allience-frontier-gateway",
+  "tags": [
+    "community",
+    "share",
+    "social-media",
+    "publishing",
+    "x",
+    "instagram",
+    "tiktok",
+    "youtube"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "tune-collab",
+    "mode": "export",
+    "platform": "desktop",
+    "scenario": "marketing",
+    "useCase": {
+      "query": {
+        "en": "Post {{deliverable}} to {{platforms}}, {{when}}.",
+        "zh-CN": "将 {{deliverable}} 发布到 {{platforms}}，时间：{{when}}。"
+      },
+      "exampleOutputs": [
+        {
+          "path": "./examples/sample/README.md",
+          "title": "AFG Post sample"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "atoms": [
+        "todo-write",
+        "file-read",
+        "file-write"
+      ],
+      "assets": [
+        "./references",
+        "./examples"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "check",
+          "atoms": [
+            "todo-write",
+            "file-read"
+          ]
+        },
+        {
+          "id": "prepare",
+          "atoms": [
+            "file-write"
+          ]
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "name": "deliverable",
+        "type": "string",
+        "required": false,
+        "label": "What should be posted?",
+        "default": "the newest finished deliverable"
+      },
+      {
+        "name": "platforms",
+        "type": "string",
+        "required": false,
+        "label": "Where?",
+        "default": "the platforms I have connected"
+      },
+      {
+        "name": "when",
+        "type": "string",
+        "required": false,
+        "label": "When?",
+        "default": "as soon as I approve it"
+      }
+    ],
+    "capabilities": [
+      "prompt:inject",
+      "fs:read",
+      "fs:write",
+      "bash",
+      "network",
+      "mcp"
+    ]
+  }
+}

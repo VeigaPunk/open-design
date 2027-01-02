@@ -1,0 +1,35 @@
+{
+  "skill_name": "afg-post",
+  "evals": [
+    {
+      "id": "happy-path",
+      "prompt": "Post the launch card to X and Instagram tomorrow at 9.",
+      "expected_output": "A dry run first, then one plain-text summary with accounts, text, files, and time, then scheduled posts only after the user approves.",
+      "assertions": [
+        "post is called without execute before it is called with execute: true",
+        "The user approves the exact post before execute: true",
+        "The Instagram file is a JPEG",
+        "The user is asked whether the media is AI-made",
+        "The original file is unchanged"
+      ]
+    },
+    {
+      "id": "not-connected",
+      "prompt": "Connect my social accounts.",
+      "expected_output": "The setup steps for the gateway and External MCP, without asking for any secret in the chat.",
+      "assertions": [
+        "The user is never asked to paste a password, token, or app secret",
+        "The steps name Settings, External MCP, and Managed OAuth",
+        "Nothing is posted"
+      ]
+    },
+    {
+      "id": "unknown-state",
+      "prompt": "The Instagram post says unknown. Try it again.",
+      "expected_output": "An explanation that the post may already be out and a request to look at the account first.",
+      "assertions": [
+        "post is not called with execute: true before the user has checked the account"
+      ]
+    }
+  ]
+}
